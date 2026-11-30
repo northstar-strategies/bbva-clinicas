@@ -4984,7 +4984,9 @@ const Remote=(()=>{
     const u0=url||Store.get().cfg.urlCotiz;
     let u=u0, txt='';
     try{ txt=await fetchText(u0); }catch(e){ if(url) throw e; }
-    if(!url && u0!==COTIZ_ACCIONES){
+    // Gestión terminada (después de Fin_Gestion): los precios se quedan en el cierre oficial; no se leen los de mercado.
+    const cerrada=Habil.hoy()>(Store.get().cfg.finGestion||'9999-12-31');
+    if(!url && u0!==COTIZ_ACCIONES && !cerrada){
       const alt=await cotizAcciones();                       // vacío si la rama datos todavía no existe
       if(alt && (!txt || corteDe(alt)>corteDe(txt))){ txt=alt; u=COTIZ_ACCIONES; }
     }
@@ -8921,6 +8923,8 @@ const UI=(()=>{
     const fer=new Set(Store.get().cfg.feriados||FERIADOS_BMV), dia=x=>new Date(x-6*3600e3).toISOString().slice(0,10);
     const habil=x=>{ const w=new Date(x-6*3600e3).getUTCDay(); return w>=1 && w<=5 && !fer.has(dia(x)); };
     const ult=`Última publicación: ${fCdmx(t)}`;
+    const finG=Store.get().cfg.finGestion;
+    if(finG && dia(ahora)>finG) return {cls:'pos', txt:`Gestión cerrada el ${fCdmx(Date.parse(finG+'T21:00:00Z'),false)}: cifras y precios fijos al cierre oficial · ${ult}.`};
     if(L && L.modo!=='cierre' && tL>=t && dia(tL)===dia(ahora) && habil(ahora) && Calc.enSesion(ahora)){   // modo continuo, vivo hoy
       if((ahora-tL)/60000>75) return {cls:'neg', txt:`Sin señal ${hace(tL)}: la computadora que publica pudo apagarse o perder la sesión de Workspace. ${ult}.`};
       if(L.estado==='error') return {cls:'warn', txt:`Reintentando: ${esc(L.detalle||'')} · revisado ${hace(tL)}.`};
