@@ -99,6 +99,7 @@ svg.i{width:1em;height:1em;flex:none;stroke:currentColor;fill:none;stroke-width:
   color:var(--txt-2);font-family:var(--sans);font-size:13px;font-weight:500;border-radius:var(--r-sm);
   cursor:pointer;text-align:left;transition:background var(--dur) var(--ease),color var(--dur) var(--ease);position:relative}
 .nav-item:hover{background:rgba(212,237,252,.07);color:var(--txt)}
+a.nav-item{text-decoration:none}
 .nav-item .ic{transition:transform .4s var(--spring)}
 .nav-item:hover .ic{transform:scale(1.15)}
 .nav-item.on{background:linear-gradient(90deg,rgba(20,100,165,.34),rgba(20,100,165,.05));color:#fff}
@@ -1839,6 +1840,7 @@ body{font-variant-numeric:tabular-nums}
     <nav class="nav" id="nav">
       <div class="nav-group">Cierre</div>
       <button class="nav-item on" data-v="cierre"><svg class="i ic"><use href="#i-target"/></svg>Cierre de gestión<span class="badge">final</span></button>
+      <a class="nav-item" href="aprendizajes/" title="Aprendizajes individuales: siete cosas que aprendí gestionando el fondo · para compartir en LinkedIn"><svg class="i ic"><use href="#i-share"/></svg>Aprendizajes<span class="badge">nuevo</span></a>
       <div class="nav-group">Gestión</div>
       <button class="nav-item" data-v="portafolio"><svg class="i ic"><use href="#i-dash"/></svg>Portafolio</button>
       <button class="nav-item" data-v="historia"><svg class="i ic"><use href="#i-cal"/></svg>Historia</button>
