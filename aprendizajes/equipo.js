@@ -451,9 +451,11 @@
       // cifras que cuentan
       const cuentas = $$('[data-cuenta]').map(el => ({ el, fin: el.textContent }));
       cuentas.forEach(({ el, fin }) => {
-        const o = { x: 0 }; el.textContent = textoCuenta(el, 0);
+        const o = { x: 0 }; let ult = 0; el.textContent = textoCuenta(el, 0);
+        // cada cambio de texto obliga a recalcular el layout: se escribe como mucho cada 50 ms y solo si cambió
         G.to(o, { x: parseFloat(el.dataset.cuenta), duration: 1.6, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 92%', once: true },
-          onUpdate: () => { el.textContent = textoCuenta(el, o.x); }, onComplete: () => { el.textContent = fin; } });
+          onUpdate: () => { const t = performance.now(), s = textoCuenta(el, o.x); if (t - ult > 50 && s !== el.textContent) { el.textContent = s; ult = t; } },
+          onComplete: () => { el.textContent = fin; } });
       });
       limpia.push(() => cuentas.forEach(({ el, fin }) => { el.textContent = fin; }));
 
