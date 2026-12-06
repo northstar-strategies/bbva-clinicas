@@ -103,7 +103,7 @@ a{-webkit-tap-highlight-color:transparent}
 .fs-oscuro,.fs-velo{display:none}
 .fs-marco{position:relative;width:var(--ancho);margin:0 auto;aspect-ratio:var(--ar);border-radius:24px;overflow:hidden;background:var(--navy)}
 .fs-mov,.fs-img{display:block;width:100%;height:100%}
-.fs-img{object-fit:cover}
+.fs-img{object-fit:cover;object-position:50% 22%}
 .fs-pie{width:var(--ancho);margin:10px auto 0;font:400 .72rem/1.5 var(--mono);color:var(--tinta-3)}
 .fs-texto{width:var(--ancho);max-width:780px;margin:26px auto 0}
 .fs-frase{margin:0;font-size:clamp(1.55rem,6.6vw,2.7rem);line-height:1.2;letter-spacing:-.015em;color:var(--navy);text-wrap:pretty}
@@ -114,7 +114,7 @@ a{-webkit-tap-highlight-color:transparent}
 .mov .hub-heroe + .puente{display:none} /* en el hub la foto empieza en negro, pegada al hero */
 .mov .fs-marco{position:absolute;inset:0;margin:auto;width:100%;height:min(80svh,calc(100vw / var(--ar)));aspect-ratio:auto;border-radius:20px;background:transparent;will-change:transform}
 .mov .fs-mov{will-change:transform}
-.mov .fs-velo{display:block;position:absolute;inset:0;background:linear-gradient(transparent 10%,rgba(5,7,13,.72) 70%);opacity:0}
+.mov .fs-velo{display:block;position:absolute;inset:0;background:linear-gradient(transparent 42%,rgba(5,7,13,.8) 86%);opacity:0}
 .mov .fs-pie{position:absolute;left:0;right:0;bottom:calc(16px + var(--sb));text-align:center;color:var(--osc-3)}
 .mov .fs-texto{position:absolute;left:20px;right:20px;top:50%;margin:0 auto;color:#fff;will-change:transform}
 .mov .fs-texto .etq{color:var(--ice)}
@@ -411,7 +411,7 @@ body.persona{padding-bottom:calc(72px + var(--sb))}
 .logos.largos b{font-size:.6rem;line-height:1.3;text-align:center;letter-spacing:.02em}
 .logos li.prio{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue),0 18px 36px -26px rgba(20,100,165,.9)}
 .prio-t{font:600 .54rem/1 var(--mono);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:var(--blue);padding:4px 7px;border-radius:999px}
-.logo-txt{font:500 1.05rem/1.1 var(--serif);color:var(--navy);text-align:center}
+.logo-txt{font:500 1.05rem/1.1 var(--serif);color:var(--navy);text-align:center}.tec{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:20px}.tec li{display:grid;grid-template-columns:46px 1fr;gap:10px;align-items:start}.tec-n{font:italic 300 2.1rem/1 var(--serif);color:var(--blue)}.tec h3{margin:0 0 6px;font:600 .7rem/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--blue)}.tec p{margin:0;font-size:1.05rem;line-height:1.55;color:var(--tinta-2);text-wrap:pretty}.tec-h{margin:44px 0 0;font:400 clamp(1.35rem,4.8vw,2rem)/1.2 var(--serif);color:var(--navy)}.tec-txt{font:600 .74rem/1.2 var(--mono);color:var(--navy);letter-spacing:.02em;text-align:center}@media (min-width:900px){.tec{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 44px}}
 
 /* capas propias para lo que se mueve con el scroll (si no, se repinta en cada cuadro) */
 .mov .fs-img,.mov .fs-oscuro,.mov .fs-velo,.mov .pila-c,.mov .carta,.mov .aps-carril .ap,.mov .heroe .retrato,.mov .heroe-txt,.mov .osa,.mov .cielo-fondo-c{will-change:transform}

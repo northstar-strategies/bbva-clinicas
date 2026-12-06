@@ -560,7 +560,7 @@
         // celular vertical: la foto sube y el texto queda abajo, sobre negro; horizontal: el texto pasa encima de la foto con velo
         const vert = () => innerHeight > innerWidth * 1.1;
         const topTxt = () => Math.min(64 + marco.offsetHeight + 24, innerHeight - (document.body.classList.contains('persona') ? 96 : 28) - txt.offsetHeight);
-        const yTxt = () => (vert() ? topTxt() - innerHeight / 2 : -txt.offsetHeight / 2);
+        const yTxt = () => (vert() ? topTxt() - innerHeight / 2 : innerHeight / 2 - txt.offsetHeight - (document.body.classList.contains('persona') ? 120 : 56));
         const yMarco = () => (vert() ? topTxt() - 24 - marco.offsetHeight - (innerHeight - marco.offsetHeight) / 2 : 0);
         G.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: sec, start: 'top top', end: 'bottom bottom', scrub: .5, invalidateOnRefresh: true } })
           .fromTo(marco, { scale: .62 }, { scale: 1, duration: .35 }, 0)
@@ -583,7 +583,7 @@
         onSplit: s => G.from(s.lines, { yPercent: 110, duration: .85, stagger: .08, ease: 'power3.out', scrollTrigger: { trigger: h, start: 'top 90%', toggleActions: 'play none none none' } }) }));
 
       // entradas al aparecer
-      const revela = $$('.claro > .etq, .nota-pre, .pista-gesto, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .claro > .nota, .grafica, .sub-g, .logos li, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .gl, .aps-carril, .cartas, .mas, .cifra, .ci-p, .cargo-mas p, .final-tx:not(.solo) p, .cita');
+      const revela = $$('.claro > .etq, .tec li, .tec-h, .nota-pre, .pista-gesto, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .claro > .nota, .grafica, .sub-g, .logos li, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .gl, .aps-carril, .cartas, .mas, .cifra, .ci-p, .cargo-mas p, .final-tx:not(.solo) p, .cita');
       if (revela.length) {
         G.set(revela, { opacity: 0, y: 28 });
         ST.batch(revela, { start: 'top 92%', once: true, onEnter: b => G.to(b, { opacity: 1, y: 0, duration: .7, stagger: .06, ease: 'power3.out', overwrite: true }) });

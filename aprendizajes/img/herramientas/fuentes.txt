@@ -1,0 +1,5 @@
+Logos de las herramientas del tablero de Dahel (aprendizajes/jesus-dahel-de-lucio/).
+Simple Icons (CC0), simpleicons.org, con el color de marca de su catálogo: python, javascript, html5, css, pandas, numpy, gsap, chartjs, tradingview, git, github, obsidian, claude.
+Wikimedia Commons (dominio público): excel = «Microsoft Office Excel (2025–present).svg», powerpoint = «Microsoft Office PowerPoint (2025–present).svg».
+Wikipedia en inglés (uso legítimo): lseg = «London Stock Exchange Group logo.svg», sin metadatos y con viewBox.
+Cada marca es de su dueño; aquí solo indican qué herramientas se usaron.
