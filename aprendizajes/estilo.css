@@ -302,7 +302,7 @@ body.persona{padding-bottom:calc(72px + var(--sb))}
 .comp-pasos li+li{margin-top:8px}
 .comp .btn.pri{background:#D4EDFC;border-color:#D4EDFC;color:var(--navy)}
 .comp .btn:not(.pri){background:none;border-color:rgba(212,237,252,.3);color:#fff}
-@media (max-width:699px){.comp-caja{grid-template-columns:1fr;gap:18px;max-height:92svh;overflow:auto}.comp-img{max-height:40svh;width:auto;justify-self:center}}
+@media (max-width:699px){.comp{padding:12px}.comp-caja{grid-template-columns:1fr;gap:16px;padding:20px;max-height:94svh;overflow:auto;overscroll-behavior:contain}.comp-img{max-height:36svh;width:auto;justify-self:center}.comp .hoja-tope h2{font-size:1.25rem}.comp-tx p{margin-top:10px}.comp-pasos{margin:12px 0 16px}}
 .visor-ant svg{transform:rotate(180deg)} .visor-ant svg,.visor-sig svg{width:20px;height:20px}
 
 /* ---------- hub: el cielo ----------

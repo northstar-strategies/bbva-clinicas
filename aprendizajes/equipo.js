@@ -37,7 +37,7 @@
     else if (!e.shiftKey && act === z) { e.preventDefault(); a.focus(); }
   }
   const sinScroll = el => {  // el velo y el visor no dejan mover la página de atrás
-    el.addEventListener('touchmove', e => { if (e.target === el || !e.target.closest('.hoja')) e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchmove', e => { if (e.target === el || !e.target.closest('.hoja, .comp-caja')) e.preventDefault(); }, { passive: false });
     el.addEventListener('wheel', e => e.preventDefault(), { passive: false });
   };
 
@@ -410,19 +410,32 @@
   }
 
   /* ---------- compartir: la tarjeta 1080×1350 como imagen y el texto del post ya escrito ----------
-     LinkedIn muestra chica la vista previa de una liga; una imagen ocupa todo el ancho del feed.
-     Celular: el menú del teléfono recibe la imagen y el texto con la liga. Escritorio: una ventana descarga la tarjeta y abre
-     el editor de LinkedIn con el texto (ahí se agrega con su ícono de imagen). Sin JS queda el enlace share-offsite del href. */
+     LinkedIn muestra chica la vista previa de una liga; una imagen ocupa todo el ancho del feed. Una ventana enseña la tarjeta y los pasos.
+     Celular: copia el texto con la liga y abre el menú del teléfono con la tarjeta (la app de LinkedIn toma la imagen y tira el texto, así que se pega).
+     Escritorio: descarga la tarjeta y abre el editor de LinkedIn con el texto; ahí se agrega con su ícono de imagen.
+     Sin JS queda el enlace share-offsite del href. */
   const linkedin = (texto, url) => 'https://www.linkedin.com/feed/?shareActive=true&text=' + encodeURIComponent(`${texto} ${url}`);
-  const tactil = () => matchMedia('(pointer: coarse)').matches;
+  const tactil = () => matchMedia('(pointer: coarse)').matches && !!navigator.share;
   const imgs = {};
   const trae = src => (imgs[src] ||= fetch(src).then(r => (r.ok ? r.blob() : Promise.reject(r.status))));
-  const compartibles = $$('[data-compartir]');
-  // en celular la tarjeta se baja antes (~130 KB) para que el menú de compartir abra en el mismo toque
-  if (navigator.canShare && !(navigator.connection || {}).saveData)
-    addEventListener('load', () => setTimeout(() => { if (tactil()) compartibles.forEach(a => a.dataset.img && trae(a.dataset.img).catch(() => {})); }, 2500));
-
+  const PASOS = {
+    celular: ['Se copia el texto del post con la liga y se abre el menú de compartir con la tarjeta.', 'Elige LinkedIn.', 'En LinkedIn, mantén presionado donde va el texto y elige Pegar.'],
+    escritorio: ['Se descarga la tarjeta y se abre LinkedIn con el texto y la liga ya escritos.', 'En LinkedIn, toca el ícono de imagen y elige la tarjeta.', 'Publica.'],
+  };
   let comp = null, compDe = null;
+  const cierra = () => { comp.hidden = true; if (compDe) compDe.focus({ preventScroll: true }); };
+  async function compartirImagen() {  // celular: el toque del botón es el gesto que pide navigator.share
+    const { url, texto, img, nombre } = compDe.dataset, todo = `${texto}\n${url}`;
+    if (navigator.clipboard) navigator.clipboard.writeText(todo).catch(() => {});  // sin await: el menú de compartir necesita el mismo toque
+    aviso('Texto con la liga copiado: pégalo en LinkedIn');
+    try {
+      const b = await trae(img).catch(() => null);
+      const f = b && new File([b], nombre || 'north-star.jpg', { type: b.type || 'image/jpeg' });
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text: todo });
+      else await navigator.share({ title: document.title, text: texto, url });
+      cierra();
+    } catch (err) { if (err && err.name === 'NotAllowedError') aviso('La imagen ya está lista: toca el botón otra vez'); }
+  }
   function ventana() {
     if (comp) return comp;
     comp = document.createElement('div');
@@ -432,42 +445,38 @@
       + '<div class="comp-tx"><div class="hoja-tope"><h2 id="comp-t">Compártelo con la imagen grande</h2><button class="cerrar" type="button" aria-label="Cerrar">'
       + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>'
       + '<p>En LinkedIn la vista previa de una liga sale chica. Como imagen, la tarjeta ocupa todo el ancho del feed.</p>'
-      + '<ol class="comp-pasos"><li>Se descarga la tarjeta y se abre LinkedIn con el texto y la liga ya escritos.</li>'
-      + '<li>En LinkedIn, toca el ícono de imagen y elige la tarjeta.</li><li>Publica.</li></ol>'
-      + '<div class="botones"><a class="btn pri comp-ir" href="#"></a><button class="btn comp-liga" type="button">Solo la liga</button></div></div></div>';
+      + '<ol class="comp-pasos"></ol><div class="botones"><a class="btn pri comp-ir" href="#"></a><button class="btn comp-liga" type="button">Solo la liga</button></div></div></div>';
     document.body.appendChild(comp);
-    const cierra = () => { comp.hidden = true; if (compDe) compDe.focus({ preventScroll: true }); };
     $('.cerrar', comp).addEventListener('click', cierra);
     $('.comp-fondo', comp).addEventListener('click', cierra);
     sinScroll(comp);
     comp.addEventListener('keydown', e => { if (e.key === 'Escape') cierra(); else if (e.key === 'Tab') atrapa(comp, e); });
     $('.comp-ir', comp).addEventListener('click', e => {
       e.preventDefault();
+      if (tactil()) return compartirImagen();
       const d = Object.assign(document.createElement('a'), { href: compDe.dataset.img, download: compDe.dataset.nombre });
       document.body.appendChild(d); d.click(); d.remove();
       open(linkedin(compDe.dataset.texto, compDe.dataset.url), '_blank', 'noopener');
       cierra(); aviso('Tarjeta descargada: agrégala con el ícono de imagen de LinkedIn');
     });
-    $('.comp-liga', comp).addEventListener('click', () => { open(linkedin(compDe.dataset.texto, compDe.dataset.url), '_blank', 'noopener'); cierra(); });
+    $('.comp-liga', comp).addEventListener('click', async () => {
+      const { url, texto } = compDe.dataset;
+      if (tactil()) { try { await navigator.share({ title: document.title, text: texto, url }); } catch (_) { /* cancelado */ } }
+      else open(linkedin(texto, url), '_blank', 'noopener');
+      cierra();
+    });
     return comp;
   }
 
-  compartibles.forEach(a => a.addEventListener('click', async e => {
+  $$('[data-compartir]').forEach(a => a.addEventListener('click', e => {
     const { url, texto, img } = a.dataset;
     e.preventDefault();
-    if (tactil() && navigator.share) {
-      try {
-        const b = img && await trae(img).catch(() => null);
-        const f = b && new File([b], a.dataset.nombre || 'north-star.jpg', { type: b.type || 'image/jpeg' });
-        if (f && navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text: `${texto}\n${url}` });
-        else await navigator.share({ title: document.title, text: texto, url });
-      } catch (err) { if (err && err.name === 'NotAllowedError') aviso('La imagen ya está lista: toca Compartir otra vez'); }
-      return;
-    }
-    if (!img) return open(linkedin(texto, url), '_blank', 'noopener');
-    const v = ventana(); compDe = a;
+    if (!img) return tactil() ? navigator.share({ title: document.title, text: texto, url }).catch(() => {}) : open(linkedin(texto, url), '_blank', 'noopener');
+    const v = ventana(), cel = tactil(); compDe = a;
+    if (cel) trae(img).catch(() => {});  // lista antes del segundo toque
     $('.comp-img', v).src = img;
-    $('.comp-ir', v).innerHTML = ($('svg', a) ? $('svg', a).outerHTML : '') + 'Descargar imagen y abrir LinkedIn';
+    $('.comp-pasos', v).innerHTML = PASOS[cel ? 'celular' : 'escritorio'].map(t => `<li>${esc(t)}</li>`).join('');
+    $('.comp-ir', v).innerHTML = ($('svg', a) ? $('svg', a).outerHTML : '') + (cel ? 'Copiar texto y compartir imagen' : 'Descargar imagen y abrir LinkedIn');
     v.hidden = false; $('.cerrar', v).focus({ preventScroll: true });
     if (mueve()) G.fromTo($('.comp-caja', v), { opacity: 0, y: 18, scale: .97 }, { opacity: 1, y: 0, scale: 1, duration: .45, ease: 'power3.out' });
   }));
