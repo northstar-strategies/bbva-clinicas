@@ -267,7 +267,7 @@ body.persona{padding-bottom:calc(72px + var(--sb))}
 .velo{position:fixed;inset:0;z-index:48;background:rgba(3,5,10,.58)}
 .hoja{position:fixed;left:0;right:0;bottom:-48px;z-index:50;max-height:calc(86svh + 48px);overflow:auto;overscroll-behavior:contain;padding:6px 18px calc(66px + var(--sb));
   background:#0A1220;color:var(--osc-t);border-radius:26px 26px 0 0;border-top:1px solid rgba(212,237,252,.16);box-shadow:0 -24px 70px -20px rgba(0,0,0,.7)}
-.hoja[hidden],.velo[hidden],.visor[hidden],.mini-carta[hidden]{display:none}
+.hoja[hidden],.velo[hidden],.visor[hidden],.mini-carta[hidden],.comp[hidden]{display:none}
 .hoja-asa{width:44px;height:5px;margin:6px auto 10px;border-radius:5px;background:rgba(212,237,252,.3)}
 .hoja-tope{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .hoja-tope h2{margin:0;font-weight:400;font-size:1.5rem;color:#fff}
@@ -292,6 +292,17 @@ body.persona{padding-bottom:calc(72px + var(--sb))}
 .visor-x{position:absolute;top:calc(12px + var(--st));right:12px}
 .visor-ant,.visor-sig{position:absolute;top:50%;width:48px;height:48px;margin-top:-24px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(212,237,252,.22);background:rgba(5,7,13,.6);color:#fff;cursor:pointer}
 .visor-ant{left:10px} .visor-sig{right:10px}
+/* compartir en escritorio: la tarjeta grande y los pasos */
+.comp{position:fixed;inset:0;z-index:65;display:grid;place-items:center;padding:20px}
+.comp-fondo{position:absolute;inset:0;background:rgba(3,5,10,.82)}
+.comp-caja{position:relative;display:grid;grid-template-columns:minmax(0,290px) minmax(0,400px);gap:34px;align-items:center;padding:28px;border-radius:24px;background:var(--negro);border:1px solid rgba(212,237,252,.14);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 60px rgba(20,100,165,.25);color:#fff}
+.comp-img{display:block;width:100%;height:auto;max-height:76svh;object-fit:contain;border-radius:14px;box-shadow:0 14px 44px rgba(20,100,165,.4)}
+.comp-tx p{margin:16px 0 0;font:400 .8rem/1.65 var(--mono);color:var(--osc-2)}
+.comp-pasos{margin:18px 0 22px;padding-left:1.3em;font:400 .8rem/1.65 var(--mono);color:#D4EDFC}
+.comp-pasos li+li{margin-top:8px}
+.comp .btn.pri{background:#D4EDFC;border-color:#D4EDFC;color:var(--navy)}
+.comp .btn:not(.pri){background:none;border-color:rgba(212,237,252,.3);color:#fff}
+@media (max-width:699px){.comp-caja{grid-template-columns:1fr;gap:18px;max-height:92svh;overflow:auto}.comp-img{max-height:40svh;width:auto;justify-self:center}}
 .visor-ant svg{transform:rotate(180deg)} .visor-ant svg,.visor-sig svg{width:20px;height:20px}
 
 /* ---------- hub: el cielo ----------
