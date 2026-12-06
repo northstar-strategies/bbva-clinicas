@@ -14,6 +14,15 @@
   const FLECHA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const gente = JSON.parse(($('#personas') || {}).textContent || '[]');
 
+  // ScrollTrigger deja un requestAnimationFrame vivo para siempre (_rafBugFix): obliga al navegador a recalcular estilos cada cuadro
+  // aunque nada se mueva, y en celular eso traba. Corre solo mientras hay scroll o toque reciente; si GSAP le cambia el nombre, no se toca.
+  if (ST) {
+    const raf = requestAnimationFrame.bind(window); let ult = performance.now(), dormido = null;
+    const despierta = () => { ult = performance.now(); if (dormido) { const f = dormido; dormido = null; raf(f); } };
+    ['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown', 'resize'].forEach(t => addEventListener(t, despierta, { passive: true, capture: true }));
+    window.requestAnimationFrame = cb => (cb && cb.name === '_rafBugFix' && performance.now() - ult > 1500 ? ((dormido = cb), 0) : raf(cb));
+  }
+
   const aviso = txt => {
     const a = $('#aviso'); if (!a) return;
     a.textContent = txt; a.classList.add('ver');
@@ -184,126 +193,142 @@
     addEventListener('pageshow', e => { if (e.persisted && G) G.set('main', { clearProps: 'transform,opacity' }); });
   }
 
-  /* ---------- hub: la Osa Mayor en canvas ---------- */
+  /* ---------- estrellas que titilan y estrellas fugaces (hub y tableros) ----------
+     Solo opacidad y transform, con CSS y Web Animations: el compositor las mueve sin tocar el hilo principal. */
+  function titileo(cont, n, maxY) {
+    const fr = document.createDocumentFragment();
+    for (let k = 0; k < n; k++) {
+      const i = document.createElement('i'); i.className = 'tw'; i.setAttribute('aria-hidden', 'true');
+      i.style.cssText = `--x:${(Math.random() * 100).toFixed(1)}%;--y:${(Math.random() * maxY).toFixed(1)}%;--s:${(1.3 + Math.random() * 1.8).toFixed(1)}px;`
+        + `--d:${(2.4 + Math.random() * 3.6).toFixed(2)}s;--dl:${(-Math.random() * 5).toFixed(2)}s`;
+      fr.appendChild(i);
+    }
+    cont.appendChild(fr);
+  }
+  function fugaces(heroe, el) {
+    let t = 0, activo = false;
+    const una = () => {
+      const W = heroe.clientWidth, H = heroe.clientHeight, d = Math.min(W, 900) * .45;
+      const a = (18 + Math.random() * 30) * Math.PI / 180, s = Math.random() < .5 ? 1 : -1;
+      const x0 = W * (.15 + Math.random() * .7), y0 = H * (.05 + Math.random() * .3), dx = Math.cos(a) * s * d, dy = Math.sin(a) * d;
+      const th = Math.atan2(dy, dx) * 180 / Math.PI;
+      const T = (x, y, sx) => `translate(${(x - 140).toFixed(1)}px,${y.toFixed(1)}px) rotate(${th.toFixed(1)}deg) scaleX(${sx})`;
+      el.animate([{ transform: T(x0, y0, .2), opacity: 0 }, { transform: T(x0 + dx * .45, y0 + dy * .45, 1), opacity: 1, offset: .45 }, { transform: T(x0 + dx, y0 + dy, .3), opacity: 0 }],
+        { duration: 950, easing: 'cubic-bezier(.3,.1,.4,1)' });
+    };
+    const sigue = () => { clearTimeout(t); if (activo) t = setTimeout(() => { una(); sigue(); }, 4500 + Math.random() * 6500); };
+    return { on() { if (!activo) { activo = true; t = setTimeout(() => { una(); sigue(); }, 1800); } }, off() { activo = false; clearTimeout(t); } };
+  }
+  // pausa lo que se mueve cuando el hero no está a la vista o la pestaña está oculta
+  function enReposo(heroe, on, off) {
+    let ver = true;
+    const toca = () => { const si = ver && !document.hidden; heroe.classList.toggle('quieto', !si); si ? on() : off(); };
+    new IntersectionObserver(([e]) => { ver = e.isIntersecting; toca(); }).observe(heroe);
+    document.addEventListener('visibilitychange', toca);
+    return toca;
+  }
+
+  /* ---------- hub: la Osa Mayor ----------
+     El canvas pinta el fondo de estrellas una sola vez por tamaño. La constelación es SVG (líneas) y botones (estrellas y nombres).
+     Las etiquetas se acomodan solas para no encimarse; la de Dahel va arriba de su estrella y más grande. */
   function cielo() {
-    const cv = $('.cielo-c'), dj = $('#cielo'); if (!cv || !dj) return;
-    const D = JSON.parse(dj.textContent), ctx = cv.getContext('2d');
-    const heroe = cv.parentElement, capa = $('.e-capa'), carta = $('.mini-carta'), btns = $$('.e-btn');
+    const heroe = $('.hub-heroe'), dj = $('#cielo'); if (!heroe || !dj) return;
+    const D = JSON.parse(dj.textContent);
+    const cv = $('.cielo-c', heroe), fondoC = $('.cielo-fondo-c', heroe), osa = $('.osa', heroe), svg = $('.osa-svg', heroe);
+    const tr = $('.osa-tr', heroe), pt = $('.osa-pt', heroe), viajero = $('.viajero', heroe), carta = $('.mini-carta', heroe), txt = $('.hub-txt', heroe);
+    const btns = $$('.e-btn', heroe), polar = $('.e-polar', heroe), yoB = $('.e-btn.dahel', heroe);
     const porE = Object.fromEntries(gente.map(g => [g.estrella, g]));
-    const yoE = ($('.e-btn.dahel') || { dataset: {} }).dataset.estrella;
-    const anima = () => !reduce.matches;
-    const halo = document.createElement('canvas'); halo.width = halo.height = 128;
-    { const h = halo.getContext('2d'), g = h.createRadialGradient(64, 64, 0, 64, 64, 64);
-      g.addColorStop(0, 'rgba(212,237,252,.95)'); g.addColorStop(.3, 'rgba(127,182,232,.36)'); g.addColorStop(1, 'rgba(20,100,165,0)');
-      h.fillStyle = g; h.fillRect(0, 0, 128, 128); }
-    const radio = m => 1.5 * (1 + (4.2 - m) * .45);
-    const par = { x: 0, y: 0, tx: 0, ty: 0 };
-    let W = 0, H = 0, pos = {}, fondo = [], sel = null, fugaz = null, prox = 0, raf = 0, enVista = true;
-    const t0 = performance.now();
+    const nodo = n => (n === 'Polaris' ? polar : btns.find(b => b.dataset.estrella === n));
+    let W = 0, H = 0, pos = {}, sel = null, vivo = false, anims = [];
+    const fug = fugaces(heroe, $('.fugaz', heroe));
+
+    titileo(fondoC, innerWidth < 700 ? 14 : 22, 62);
+    [...btns, polar].forEach((b, k) => { b.style.setProperty('--d', (3.6 + (k % 4) * .55).toFixed(2) + 's'); b.style.setProperty('--dl', (-k * .7).toFixed(1) + 's'); });
+
+    function pintaFondo() {
+      const w = fondoC.clientWidth, h = fondoC.clientHeight; if (!w || !h) return;
+      const dpr = Math.min(devicePixelRatio || 1, 2), ctx = cv.getContext('2d');
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#D4EDFC';
+      for (let k = 0, n = w < 700 ? 150 : 260; k < n; k++) {
+        const y = Math.random() * h;
+        ctx.globalAlpha = (.18 + Math.random() * .62) * (1 - y / h * .45);
+        ctx.beginPath(); ctx.arc(Math.random() * w, y, .3 + Math.random() ** 3 * 1.4, 0, 6.2832); ctx.fill();
+      }
+    }
+
+    function etiquetas(cajaTxt) {
+      const orden = [yoB, polar, ...D.trazo.map(nodo), nodo('Alcor')].filter((x, k, a) => x && a.indexOf(x) === k);
+      const med = orden.map(el => { const e = $('.e-nom', el); return { el, e, w: e.offsetWidth, h: e.offsetHeight, p: pos[el === polar ? 'Polaris' : el.dataset.estrella] }; });
+      const cajas = Object.values(pos).map(p => ({ x: p.x - 8, y: p.y - 8, w: 16, h: 16 })).concat(cajaTxt ? [cajaTxt] : []);
+      // las líneas también estorban: puntos cada 7 px a lo largo del trazo y de los punteros
+      const tramos = D.trazo.slice(1).map((n, k) => [pos[D.trazo[k]], pos[n]]).concat([[pos.Merak, pos.Polaris]]);
+      for (const [a, b] of tramos) for (let d = Math.hypot(b.x - a.x, b.y - a.y), t = 7; t < d - 7; t += 7)
+        cajas.push({ x: a.x + (b.x - a.x) * t / d - 2, y: a.y + (b.y - a.y) * t / d - 2, w: 4, h: 4 });
+      const choca = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      for (const m of med) {
+        if (!m.p) continue;
+        const yo = m.el === yoB, g = yo ? 18 : 11, { w, h } = m;
+        const cand = yo ? [[-w / 2, -g - h], [-w * .15, -g - h], [-w * .85, -g - h], [g + 6, -h / 2], [-w - g - 6, -h / 2], [-w / 2, g], [-w * .15, g], [-w * .85, g]]
+          : [[g, -h / 2], [-w - g, -h / 2], [-w / 2, g - 1], [-w / 2, -g - h + 1], [g - 5, g - 7], [g - 5, -g - h + 7], [-w - g + 5, g - 7], [-w - g + 5, -g - h + 7]];
+        let mejor = null, costo = Infinity;
+        for (const [dx, dy] of cand) {
+          const c = { x: m.p.x + dx, y: m.p.y + dy, w, h }; let s = 0;
+          for (const o of cajas) s += choca(c, o);
+          s += (Math.max(0, 8 - c.x) + Math.max(0, c.x + w - W + 8)) * h * 4 + (Math.max(0, 58 - c.y) + Math.max(0, c.y + h - H + 8)) * w * 4;
+          if (s < costo) { costo = s; mejor = [dx, dy, c]; if (!s) break; }
+        }
+        const c = mejor[2]; cajas.push({ x: c.x - 5, y: c.y - 4, w: c.w + 10, h: c.h + 8 });  // aire entre etiquetas
+        m.e.style.setProperty('--lx', mejor[0].toFixed(1) + 'px'); m.e.style.setProperty('--ly', mejor[1].toFixed(1) + 'px');
+      }
+    }
 
     function medir() {
-      const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
-      W = r.width; H = r.height; const dpr = Math.min(devicePixelRatio || 1, 2);
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const r = heroe.getBoundingClientRect(); if (!r.width || !r.height) return;
+      W = r.width; H = r.height;
+      const t = txt.getBoundingClientRect(), cajaTxt = { x: t.left - r.left - 6, y: t.top - r.top - 10, w: t.width + 12, h: t.height + 16 };
       const L = W >= H ? D.land : D.port;
-      // celular: arriba del texto; escritorio: a la derecha del texto
-      const [bx, by, bw, bh] = W >= 900 ? [W * .5, H * .14, W * .44, H * .7] : [W * .08, Math.max(80, H * .11), W * .84, H * .39];
+      // celular: entre la barra y el texto; escritorio: a la derecha del texto
+      const [bx, by, bw, bh] = W >= 900 ? [W * .5, H * .14, W * .44, H * .7] : [W * .07, Math.max(84, H * .1), W * .86, Math.min(H * .46, cajaTxt.y - Math.max(84, H * .1) - 34)];
       const h = Math.min(bh, bw / L.a), w = h * L.a, ox = bx + (bw - w) / 2, oy = by + (bh - h) / 2;
       pos = {};
       for (const [n, [x, y, m]] of Object.entries(L.s)) pos[n] = { x: ox + x * w, y: oy + y * h, m };
       // shortcut: Alcor está a 12′ de Mizar; se separa para que se vea y se pueda tocar (no es su distancia real)
       const a = pos.Alcor, z = pos.Mizar;
-      if (a && z) { const d = Math.hypot(a.x - z.x, a.y - z.y) || 1, k = Math.max(34, w * .06); a.x = z.x + (a.x - z.x) / d * k; a.y = z.y + (a.y - z.y) / d * k; }
-      for (const b of btns) { const p = pos[b.dataset.estrella]; if (p) { b.style.setProperty('--x', p.x + 'px'); b.style.setProperty('--y', p.y + 'px'); } }
-      fondo = Array.from({ length: W < 700 ? 140 : 240 }, () => ({
-        x: Math.random() * W, y: Math.random() * H, r: .3 + Math.random() ** 3 * 1.4, a: .2 + Math.random() * .6,
-        f: .5 + Math.random() * 1.6, p: Math.random() * 6.2832, z: .25 + Math.random() * .75 }));
+      if (a && z) { const d = Math.hypot(a.x - z.x, a.y - z.y) || 1, k = Math.max(30, w * .07); a.x = z.x + (a.x - z.x) / d * k; a.y = z.y + (a.y - z.y) / d * k; }
+      for (const [n, p] of Object.entries(pos)) { const el = nodo(n); if (el) { el.style.setProperty('--x', p.x.toFixed(1) + 'px'); el.style.setProperty('--y', p.y.toFixed(1) + 'px'); } }
+      svg.setAttribute('viewBox', `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`);
+      tr.setAttribute('points', D.trazo.map(n => `${pos[n].x.toFixed(1)},${pos[n].y.toFixed(1)}`).join(' '));
+      pt.setAttribute('x1', pos.Merak.x.toFixed(1)); pt.setAttribute('y1', pos.Merak.y.toFixed(1));
+      pt.setAttribute('x2', pos.Polaris.x.toFixed(1)); pt.setAttribute('y2', pos.Polaris.y.toFixed(1));
+      etiquetas(W >= 900 ? cajaTxt : null);
+      pintaFondo();
       if (sel) colocaCarta();
-      if (!anima()) dibuja(performance.now());
+      if (vivo) viaje();
     }
 
-    function etiqueta(n, color, txt) {
-      const p = pos[n]; if (!p) return;
-      const w = ctx.measureText(txt).width, der = p.x + 18 + w < W - 8;
-      ctx.textAlign = der ? 'left' : 'right'; ctx.fillStyle = color;
-      ctx.fillText(txt, p.x + (der ? 18 : -18), p.y + 1);
+    // la luz que recorre la Osa: del mango, por el cuenco y los punteros, hasta la Polar; se detiene un momento en Megrez (Dahel)
+    function viaje() {
+      anims.forEach(x => x.cancel()); anims = [];
+      if (!mueve()) return;
+      const pts = D.viaje.map(n => ({ n, ...pos[n] })), seg = pts.slice(1).map((p, k) => Math.hypot(p.x - pts[k].x, p.y - pts[k].y));
+      const pausa = seg.reduce((s, x) => s + x, 0) * .22, total = seg.reduce((s, x) => s + x, 0) + pausa, MOV = .56, T = 10000;
+      const fr = []; let acc = 0, enMegrez = 0;
+      const tf = p => `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+      pts.forEach((p, k) => {
+        if (k) acc += seg[k - 1];
+        fr.push({ transform: tf(p), opacity: k ? 1 : 0, offset: acc / total * MOV });
+        if (p.n === 'Megrez') { enMegrez = acc / total * MOV; acc += pausa; fr.push({ transform: tf(p), opacity: 1, offset: acc / total * MOV }); }
+      });
+      const fin = pts[pts.length - 1];
+      fr.push({ transform: tf(fin), opacity: 0, offset: MOV + .05 }, { transform: tf(fin), opacity: 0, offset: 1 });
+      const o = { duration: T, iterations: Infinity, delay: 400 };
+      anims.push(viajero.animate(fr, o));
+      const golpe = (el, at, k) => el && anims.push(el.animate([{ transform: 'scale(1)', offset: 0 }, { transform: 'scale(1)', offset: at }, { transform: `scale(${k})`, offset: Math.min(.99, at + .025) },
+        { transform: 'scale(1)', offset: Math.min(.995, at + .1) }, { transform: 'scale(1)', offset: 1 }], o));
+      golpe($('.e-nuc', yoB), enMegrez + .01, 1.8);
+      golpe($('.e-nuc', polar), MOV - .005, 2.6);  // al núcleo: el halo ya «respira» con CSS y dos animaciones de transform en el mismo elemento sacan ambas del compositor
     }
-
-    function dibuja(t) {
-      const q = !anima(), s = q ? 99 : (t - t0) / 1000;
-      par.x += (par.tx - par.x) * .05; par.y += (par.ty - par.y) * .05;
-      ctx.clearRect(0, 0, W, H);
-      // estrellas de fondo: titilan y se mueven despacio
-      ctx.fillStyle = '#D4EDFC';
-      for (const e of fondo) {
-        if (!q) { e.x += .02 * e.z; if (e.x > W + 2) e.x = -2; }
-        ctx.globalAlpha = e.a * (q ? .8 : .55 + .45 * Math.sin(t / 1000 * e.f + e.p));
-        ctx.beginPath(); ctx.arc(e.x + par.x * 12 * e.z, e.y + par.y * 12 * e.z, e.r, 0, 6.2832); ctx.fill();
-      }
-      // estrella fugaz cada 6 a 10 s
-      if (!q) {
-        if (!prox) prox = t + 3500 + Math.random() * 2500;
-        if (!fugaz && t > prox) {
-          const ang = .3 + Math.random() * .5, izq = Math.random() < .5;
-          fugaz = { x: W * (.15 + Math.random() * .7), y: H * (.04 + Math.random() * .3), dx: Math.cos(ang) * (izq ? -1 : 1), dy: Math.sin(ang), t };
-          prox = t + 6000 + Math.random() * 4000;
-        }
-        if (fugaz) {
-          const e = (t - fugaz.t) / 900;
-          if (e >= 1) fugaz = null;
-          else {
-            const v = Math.min(W, 900) * .5, hx = fugaz.x + fugaz.dx * v * e, hy = fugaz.y + fugaz.dy * v * e, len = 120 * Math.sin(Math.PI * e);
-            const g = ctx.createLinearGradient(hx, hy, hx - fugaz.dx * len, hy - fugaz.dy * len);
-            g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-            ctx.globalAlpha = 1; ctx.strokeStyle = g; ctx.lineWidth = 1.4;
-            ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - fugaz.dx * len, hy - fugaz.dy * len); ctx.stroke();
-          }
-        }
-      }
-      // la constelación, con un paralaje más leve
-      const ox = par.x * 5, oy = par.y * 5;
-      if (capa) capa.style.transform = `translate(${ox.toFixed(2)}px,${oy.toFixed(2)}px)`;
-      ctx.save(); ctx.translate(ox, oy); ctx.lineCap = 'round';
-      const T = D.trazo, segs = T.length - 1, prog = Math.min(1, Math.max(0, (s - .5) / 2.4)) * segs;
-      ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(212,237,252,.42)'; ctx.lineWidth = 1.2; ctx.setLineDash([]);
-      ctx.beginPath(); ctx.moveTo(pos[T[0]].x, pos[T[0]].y);
-      for (let i = 0; i < segs && i < prog; i++) {
-        const a = pos[T[i]], b = pos[T[i + 1]], f = Math.min(1, prog - i);
-        ctx.lineTo(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f);
-      }
-      ctx.stroke();
-      // los punteros: de Merak, por Dubhe, a la Polar
-      const pp = Math.min(1, Math.max(0, (s - 3.1) / 1.2)), M = pos.Merak, P = pos.Polaris;
-      if (pp > 0) {
-        ctx.setLineDash([3, 7]); ctx.strokeStyle = 'rgba(212,237,252,.3)';
-        ctx.beginPath(); ctx.moveTo(M.x, M.y); ctx.lineTo(M.x + (P.x - M.x) * pp, M.y + (P.y - M.y) * pp); ctx.stroke(); ctx.setLineDash([]);
-      }
-      const fi = Math.min(1, s / .8), llega = Math.min(1, Math.max(0, (s - 4.2) / .6));
-      for (const [n, p] of Object.entries(pos)) {
-        const r = radio(p.m), polar = n === 'Polaris', yo = n === yoE, elegida = n === sel;
-        let k = polar ? 7 : yo ? 15 : 6, al = fi;
-        if (polar) { k *= 1 + llega * (.16 + (q ? 0 : .2 * Math.sin(t / 520))); al *= .5 + .5 * llega; }
-        if (yo) k *= 1 + (q ? 0 : .16 * Math.sin(t / 720));
-        if (elegida) k *= 1.4;
-        const hr = r * k;
-        ctx.globalAlpha = al * (yo || elegida || polar ? 1 : .8);
-        ctx.drawImage(halo, p.x - hr, p.y - hr, hr * 2, hr * 2);
-        ctx.globalAlpha = al; ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(p.x, p.y, r * (yo ? 1.6 : polar ? 1.25 : 1), 0, 6.2832); ctx.fill();
-        if (elegida) { ctx.strokeStyle = 'rgba(212,237,252,.85)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, 6.2832); ctx.stroke(); }
-      }
-      ctx.font = '600 12px "IBM Plex Mono", ui-monospace, monospace'; ctx.textBaseline = 'middle';
-      ctx.globalAlpha = fi;
-      if (yoE && porE[yoE]) etiqueta(yoE, '#D4EDFC', porE[yoE].corto);
-      if (sel && sel !== yoE && porE[sel]) etiqueta(sel, '#FFFFFF', porE[sel].corto);
-      ctx.globalAlpha = .75 * llega; ctx.font = '500 11px "IBM Plex Mono", ui-monospace, monospace';
-      etiqueta('Polaris', '#A9C6E4', 'Polar');
-      ctx.restore(); ctx.globalAlpha = 1;
-    }
-
-    const corre = () => anima() && enVista && !document.hidden;
-    function cuadro(t) { raf = 0; dibuja(t); if (corre()) raf = requestAnimationFrame(cuadro); }
-    function arranca() { if (corre()) { if (!raf) raf = requestAnimationFrame(cuadro); } else if (!anima()) dibuja(performance.now()); }
 
     function colocaCarta() {
       const p = pos[sel]; if (!p) return;
@@ -315,38 +340,87 @@
     function abre(b, teclado) {
       const n = b.dataset.estrella, g = porE[n]; if (!g) return;
       if (sel === n) return cierra();
-      sel = n; btns.forEach(x => x.setAttribute('aria-expanded', String(x === b)));
+      sel = n; btns.forEach(x => { x.setAttribute('aria-expanded', String(x === b)); x.classList.toggle('sel', x === b); });
       carta.innerHTML = `<img src="${esc(g.img)}" alt="" width="62" height="78"><div><span class="mc-e">${esc(g.estrella)} · estrella ${g.num}</span>`
         + `<b>${esc(g.nombre)}</b><small>${esc(g.rol)}</small></div><a href="${esc(g.slug)}/">Ver su tablero ${FLECHA}</a>`;
       carta.hidden = false; colocaCarta();
       if (mueve()) G.fromTo(carta, { opacity: 0, y: 10, scale: .96 }, { opacity: 1, y: 0, scale: 1, duration: .4, ease: 'power3.out' });
       if (teclado) $('a', carta).focus({ preventScroll: true });
-      if (!anima()) dibuja(performance.now());
     }
     function cierra(volver) {
       if (!sel) return;
       const b = btns.find(x => x.dataset.estrella === sel);
-      sel = null; carta.hidden = true; btns.forEach(x => x.setAttribute('aria-expanded', 'false'));
+      sel = null; carta.hidden = true; btns.forEach(x => { x.setAttribute('aria-expanded', 'false'); x.classList.remove('sel'); });
       if (volver && b) b.focus({ preventScroll: true });
-      if (!anima()) dibuja(performance.now());
     }
     btns.forEach(b => { b.setAttribute('aria-expanded', 'false'); b.addEventListener('click', e => abre(b, e.detail === 0)); });
     document.addEventListener('pointerdown', e => { if (sel && !carta.contains(e.target) && !e.target.closest('.e-btn')) cierra(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel) cierra(true); });
 
-    heroe.addEventListener('pointermove', e => {
-      const r = heroe.getBoundingClientRect();
-      par.tx = ((e.clientX - r.left) / r.width - .5) * 2; par.ty = ((e.clientY - r.top) / r.height - .5) * 2;
-    }, { passive: true });
-    heroe.addEventListener('pointerleave', () => { par.tx = par.ty = 0; });
+    // entrada: el fondo aparece, las estrellas se encienden en el orden del trazo, la línea se dibuja, los punteros llegan a la Polar
+    // y al final los nombres; el de Dahel al último. Después solo queda lo que mueve el compositor.
+    function entrada() {
+      const vive = () => {
+        vivo = true; heroe.classList.add('vivo');
+        G.set($$('.e-halo, .e-nuc, .e-nom', heroe), { clearProps: 'transform,opacity' });
+        viaje();
+        enReposo(heroe, () => { fug.on(); anims.forEach(x => x.play()); }, () => { fug.off(); anims.forEach(x => x.pause()); })();
+      };
+      if (!mueve()) return;
+      const orden = [...new Set([...D.trazo, 'Alcor'])].map(nodo).filter(Boolean);
+      const halos = orden.map(b => $('.e-halo', b)), nucs = orden.map(b => $('.e-nuc', b));
+      const noms = orden.filter(b => b !== yoB).map(b => $('.e-nom', b)), M = pos.Merak, Pl = pos.Polaris, L = tr.getTotalLength();
+      G.timeline({ defaults: { ease: 'power3.out' }, onComplete: vive })
+        .from(fondoC, { opacity: 0, duration: 1.4, ease: 'power1.out' }, 0)
+        .from(nucs, { scale: 0, duration: .55, stagger: .12, ease: 'back.out(3)' }, .25)
+        .from(halos, { scale: 0, opacity: 0, duration: .9, stagger: .12 }, .25)
+        .fromTo(tr, { strokeDasharray: L, strokeDashoffset: L }, { strokeDashoffset: 0, duration: 2, ease: 'power2.inOut', onComplete: () => G.set(tr, { clearProps: 'strokeDasharray,strokeDashoffset' }) }, .35)
+        .fromTo(pt, { attr: { x2: M.x, y2: M.y } }, { attr: { x2: Pl.x, y2: Pl.y }, duration: 1, ease: 'power2.inOut' }, 2.2)
+        .from($$('.e-halo, .e-nuc', polar), { scale: 0, opacity: 0, duration: .7, ease: 'back.out(2.4)' }, 3.05)
+        .from([...noms, $('.e-nom', polar)], { opacity: 0, scale: .85, duration: .5, stagger: .07 }, 2.4)
+        .from($('.e-nom', yoB), { opacity: 0, scale: .55, duration: .8, ease: 'back.out(2)' }, 3.3)
+        .fromTo($('.e-halo', yoB), { scale: 1 }, { scale: 1.6, duration: .45, yoyo: true, repeat: 1, ease: 'power2.inOut' }, 3.3);
+    }
 
-    new ResizeObserver(medir).observe(cv);
-    new IntersectionObserver(([e]) => { enVista = e.isIntersecting; arranca(); }).observe(heroe);
-    document.addEventListener('visibilitychange', arranca);
-    if (reduce.addEventListener) reduce.addEventListener('change', arranca);
-    if (document.fonts) document.fonts.ready.then(() => { if (!anima()) dibuja(performance.now()); });
-    medir(); arranca();
+    // escritorio: paralaje con el ratón (transform de dos capas)
+    if (mueve() && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      const q = (el, p) => G.quickTo(el, p, { duration: 1.1, ease: 'power3' });
+      const ox = q(osa, 'x'), oy = q(osa, 'y'), fx = q(fondoC, 'x'), fy = q(fondoC, 'y');
+      heroe.addEventListener('pointermove', e => {
+        const r = heroe.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+        ox(x * 12); oy(y * 12); fx(x * 30); fy(y * 30);
+      }, { passive: true });
+      heroe.addEventListener('pointerleave', () => { ox(0); oy(0); fx(0); fy(0); });
+    }
+
+    let pend = 0, ancho = 0;
+    new ResizeObserver(() => { const w = heroe.clientWidth; if (w === ancho && vivo) return; ancho = w; cancelAnimationFrame(pend); pend = requestAnimationFrame(medir); }).observe(heroe);
+    if (document.fonts) document.fonts.ready.then(medir);
+    medir(); entrada();
   }
+
+  /* ---------- tablero individual: el hero también vive ---------- */
+  function heroePersona() {
+    const h = $('.persona .heroe'); if (!h) return;
+    titileo($('.heroe-cielo', h), 12, 70);
+    const f = document.createElement('i'); f.className = 'fugaz'; f.setAttribute('aria-hidden', 'true'); h.appendChild(f);
+    if (!mueve()) return;
+    const fug = fugaces(h, f);
+    setTimeout(() => { h.classList.add('vivo'); enReposo(h, fug.on, fug.off)(); }, 1300);
+  }
+
+  /* ---------- compartir: el texto del post ya escrito ----------
+     Celular: el menú de compartir del teléfono (LinkedIn recibe el texto y la liga). Escritorio: el editor de LinkedIn con el texto;
+     LinkedIn arma la tarjeta grande con la imagen og-v2.png. Sin JS queda el enlace share-offsite del href. */
+  $$('[data-compartir]').forEach(a => a.addEventListener('click', async e => {
+    const url = a.dataset.url, texto = a.dataset.texto;
+    e.preventDefault();
+    if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+      try { await navigator.share({ title: document.title, text: texto, url }); } catch (_) { /* cancelado */ }
+      return;
+    }
+    open('https://www.linkedin.com/feed/?shareActive=true&text=' + encodeURIComponent(`${texto} ${url}`), '_blank', 'noopener');
+  }));
 
   /* ---------- carriles horizontales: la tarjeta del centro crece; las fotos tienen paralaje ---------- */
   function carril(cont, items, aplica) {
@@ -401,12 +475,20 @@
         de('.heroe .redes li', { y: 12, scale: .9, opacity: 0, duration: .5, stagger: .06 }, .65);
         de('.estrella-tag', { opacity: 0, duration: .6 }, .8);
         de('.fija', { yPercent: 110, duration: .6 }, .7);
+        // un destello cruza el retrato una vez
+        const br = $('.brillo-r');
+        if (br) tl.fromTo(br, { x: 0, opacity: 1 }, { x: () => br.parentElement.offsetWidth * 1.9, duration: 1.2, ease: 'power2.inOut' }, .95).set(br, { opacity: 0 });
       }
       de('.baja', { opacity: 0, duration: .6 }, 1.1);
       de('.fab', { scale: .5, opacity: 0, duration: .6, ease: 'back.out(1.8)' }, 1);
 
       // el hero se va al bajar
-      if (hub) G.to('.hub-txt', { opacity: 0, ease: 'none', scrollTrigger: { trigger: '.hub-heroe', start: 'top top', end: '65% top', scrub: true } });
+      if (hub) {
+        const st = { trigger: '.hub-heroe', start: 'top top', end: 'bottom top', scrub: true };
+        G.to('.hub-txt', { opacity: 0, ease: 'none', scrollTrigger: { trigger: '.hub-heroe', start: 'top top', end: '65% top', scrub: true } });
+        G.to('.osa', { yPercent: -14, ease: 'none', scrollTrigger: st });  // la constelación sube más rápido que el fondo: profundidad
+        G.to('.cielo-fondo-c', { yPercent: 7, ease: 'none', scrollTrigger: { ...st } });
+      }
       else if (hay('.heroe .retrato')) {
         const st = { trigger: '.heroe', start: 'top top', end: 'bottom top', scrub: true };
         G.to('.heroe .retrato', { yPercent: 16, ease: 'none', scrollTrigger: st });
@@ -442,11 +524,35 @@
         onSplit: s => G.from(s.lines, { yPercent: 110, duration: .85, stagger: .08, ease: 'power3.out', scrollTrigger: { trigger: h, start: 'top 90%', toggleActions: 'play none none none' } }) }));
 
       // entradas al aparecer
-      const revela = $$('.claro > .etq, .nota-pre, .pista-gesto, .cifra-et, .cifra-tx, .por-que, .paso-tx, .claro > .nota, .grafica, .sub-g, .logos li, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .gl, .aps-carril, .cartas, .mas, .cifra');
+      const revela = $$('.claro > .etq, .nota-pre, .pista-gesto, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .claro > .nota, .grafica, .sub-g, .logos li, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .gl, .aps-carril, .cartas, .mas, .cifra, .ci-p, .cargo-mas p, .final-tx:not(.solo) p, .cita');
       if (revela.length) {
         G.set(revela, { opacity: 0, y: 28 });
         ST.batch(revela, { start: 'top 92%', once: true, onEnter: b => G.to(b, { opacity: 1, y: 0, duration: .7, stagger: .06, ease: 'power3.out', overwrite: true }) });
       }
+
+      // barra de avance arriba
+      if (hay('.progreso')) G.to('.progreso', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: .3 } });
+
+      // gráficas: las barras crecen desde el cero una vez (SVG pequeño, menos de un segundo)
+      $$('.grafica svg').forEach(svg => {
+        const st = { trigger: svg, start: 'top 88%', once: true };
+        if (svg.querySelector('.b-neu')) G.from($$('.b-neu, .b-neg', svg), { scaleY: 0, transformOrigin: (i, el) => (el.classList.contains('b-neg') ? '50% 0%' : '50% 100%'), duration: .7, stagger: .025, ease: 'power3.out', scrollTrigger: st });
+        else {
+          const h = $$('.b-pos, .b-neg, .s-cart, .s-ref, .rango', svg);
+          if (h.length) G.from(h, { scaleX: 0, transformOrigin: (i, el) => (el.classList.contains('b-neg') ? '100% 50%' : '0% 50%'), duration: .9, stagger: .04, ease: 'power3.out', scrollTrigger: { ...st } });
+        }
+        const cel = $$('.ok, .mal', svg);
+        if (cel.length) G.from(cel, { opacity: 0, duration: .25, stagger: .004, scrollTrigger: { ...st } });
+        const mv = $$('.marca-v', svg);
+        if (mv.length) G.from(mv, { scale: 0, transformOrigin: '50% 50%', duration: .6, stagger: .15, ease: 'back.out(3)', delay: .5, scrollTrigger: { ...st } });
+      });
+
+      // versiones del vigilante: una tras otra
+      if (hay('.vers li')) G.from('.vers li', { scale: .5, opacity: 0, duration: .4, stagger: .05, ease: 'back.out(2.4)', scrollTrigger: { trigger: '.vers', start: 'top 90%', once: true } });
+
+      // la cita y el «lo que sigue» se encienden palabra por palabra al leerlos
+      if (Split) $$('.cita p, .final-tx.solo p').forEach(el => Split.create(el, { type: 'words', autoSplit: true,
+        onSplit: s => G.fromTo(s.words, { opacity: .14 }, { opacity: 1, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 85%', end: 'bottom 50%', scrub: true } }) }));
 
       // cifras que cuentan
       const cuentas = $$('[data-cuenta]').map(el => ({ el, fin: el.textContent }));
@@ -497,5 +603,5 @@
     }));
   }
 
-  redes(); visor(); barraFija(); cielo(); movimiento();
+  redes(); visor(); barraFija(); cielo(); heroePersona(); movimiento();
 })();

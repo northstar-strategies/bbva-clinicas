@@ -244,7 +244,7 @@ a{-webkit-tap-highlight-color:transparent}
 /* ---------- barra fija (tablero individual) ---------- */
 body.persona{padding-bottom:calc(72px + var(--sb))}
 .fija{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;gap:8px;padding:10px 12px calc(10px + var(--sb));
-  background:rgba(5,7,13,.84);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-top:1px solid rgba(212,237,252,.12);touch-action:pan-y}
+  background:rgba(5,7,13,.96);border-top:1px solid rgba(212,237,252,.12);touch-action:pan-y}
 .fija a{display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none;font:600 .76rem/1 var(--mono);letter-spacing:.02em;border-radius:999px}
 .fj-pri{flex:1;gap:8px;background:var(--ice);color:var(--navy)}
 .fj-pri svg{width:16px;height:16px}
@@ -256,7 +256,7 @@ body.persona{padding-bottom:calc(72px + var(--sb))}
 
 /* ---------- botón flotante y hoja de redes ---------- */
 .fab{position:fixed;right:16px;bottom:calc(22px + var(--sb));z-index:45;width:58px;height:58px;padding:0;border-radius:50%;cursor:pointer;color:#fff;
-  border:1px solid rgba(212,237,252,.26);background:rgba(5,7,13,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 16px 36px -12px rgba(0,0,0,.55)}
+  border:1px solid rgba(212,237,252,.26);background:#05070D;box-shadow:0 16px 36px -12px rgba(0,0,0,.55)}
 .persona .fab{bottom:calc(84px + var(--sb))}
 .fab span{position:absolute;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;transition:transform .45s var(--ease)}
 .fab span svg{width:17px;height:17px}
@@ -294,19 +294,45 @@ body.persona{padding-bottom:calc(72px + var(--sb))}
 .visor-ant{left:10px} .visor-sig{right:10px}
 .visor-ant svg{transform:rotate(180deg)} .visor-ant svg,.visor-sig svg{width:20px;height:20px}
 
-/* ---------- hub: cielo con canvas ---------- */
+/* ---------- hub: el cielo ----------
+   El fondo de estrellas se pinta una vez en un canvas; la constelación es SVG y HTML. Lo que se mueve en reposo
+   (titileo, halos, onda de Dahel, estrella fugaz, la luz que recorre la Osa) es transform u opacity: lo hace el compositor. */
 .hub-heroe{display:block;padding:0;text-align:left}
 .hub-heroe::before{inset:auto -30% -10%;height:70%}
+.cielo-fondo-c{position:absolute;inset:-3%;pointer-events:none}
 .cielo-c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tw{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);margin:calc(var(--s) / -2);border-radius:50%;background:#EAF4FD;box-shadow:0 0 6px 1px rgba(212,237,252,.7);opacity:.35}
+.osa{position:absolute;inset:0;pointer-events:none}
+.osa-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.osa-tr{fill:none;stroke:rgba(212,237,252,.45);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.osa-pt{stroke:rgba(212,237,252,.32);stroke-width:1.1;stroke-dasharray:3 7}
 .e-capa{position:absolute;inset:0;z-index:2;pointer-events:none}
-.e-btn{position:absolute;left:var(--x,-99px);top:var(--y,-99px);width:48px;height:48px;margin:-24px 0 0 -24px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;pointer-events:auto}
+.e-btn,.e-polar{position:absolute;left:var(--x,-99px);top:var(--y,-99px);width:48px;height:48px;margin:-24px 0 0 -24px;padding:0;border:0;border-radius:50%;background:transparent}
+.e-btn{cursor:pointer;pointer-events:auto}
+.e-halo,.e-nuc,.e-onda{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none}
+.e-halo{width:calc(var(--r) * 13);height:calc(var(--r) * 13);margin:calc(var(--r) * -6.5) 0 0 calc(var(--r) * -6.5);background:radial-gradient(closest-side,rgba(212,237,252,.9),rgba(127,182,232,.32) 34%,rgba(20,100,165,0));opacity:.8}
+.e-nuc{width:calc(var(--r) * 2);height:calc(var(--r) * 2);margin:calc(var(--r) * -1) 0 0 calc(var(--r) * -1);background:#fff;box-shadow:0 0 6px rgba(255,255,255,.9)}
+.e-polar .e-halo{width:calc(var(--r) * 16);height:calc(var(--r) * 16);margin:calc(var(--r) * -8) 0 0 calc(var(--r) * -8)}
+.dahel .e-halo{width:calc(var(--r) * 30);height:calc(var(--r) * 30);margin:calc(var(--r) * -15) 0 0 calc(var(--r) * -15);opacity:1}
+.dahel .e-nuc{width:calc(var(--r) * 3.4);height:calc(var(--r) * 3.4);margin:calc(var(--r) * -1.7) 0 0 calc(var(--r) * -1.7);box-shadow:0 0 10px 2px #fff,0 0 22px 6px rgba(127,182,232,.8)}
+.e-onda{width:34px;height:34px;margin:-17px 0 0 -17px;border:1.5px solid rgba(212,237,252,.75);opacity:0}
+.e-btn.sel .e-nuc{box-shadow:0 0 0 7px rgba(212,237,252,.18),0 0 0 8px rgba(212,237,252,.7)}
+.e-nom{position:absolute;left:50%;top:50%;transform:translate(var(--lx,12px),var(--ly,-50%));white-space:nowrap;pointer-events:none;
+  font:500 .6rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#B7D0EA;text-shadow:0 0 10px #05070D,0 0 4px #05070D}
+.dahel .e-nom{text-align:center}
+.dahel .e-nom b{display:block;font:500 1.6rem/1 var(--serif);letter-spacing:-.02em;text-transform:none;color:#fff;text-shadow:0 0 18px rgba(20,100,165,.95),0 0 4px #05070D}
+.dahel .e-nom small{display:block;margin-top:5px;font:600 .56rem/1 var(--mono);letter-spacing:.24em;color:var(--ice)}
+.e-polar .e-nom{color:#8EA7C4}
+.viajero{position:absolute;left:0;top:0;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#fff;opacity:0;
+  box-shadow:0 0 8px 3px rgba(212,237,252,.95),0 0 26px 9px rgba(20,100,165,.75)}
+.fugaz{position:absolute;left:0;top:0;z-index:-1;width:140px;height:1.5px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff);opacity:0;pointer-events:none;transform-origin:100% 50%}
 .hub-txt{position:absolute;left:20px;right:20px;bottom:calc(98px + var(--sb));z-index:3;pointer-events:none}
 .hub-txt .cargo{margin:0 0 12px}
 .hub-txt h1{margin:0;font-weight:400;font-size:clamp(3.1rem,14vw,6.8rem);line-height:.94;letter-spacing:-.035em;color:#fff;font-variation-settings:"opsz" 72;text-wrap:balance}
 .hub-txt h1 em{font-weight:300;color:var(--ice)}
 .hub-sub{margin:16px 0 0;max-width:46ch;font:400 .76rem/1.65 var(--mono);color:var(--osc-2)}
 .mini-carta{position:absolute;z-index:6;width:min(286px,calc(100vw - 32px));display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;padding:12px;border-radius:20px;color:#fff;
-  background:rgba(10,18,32,.93);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(212,237,252,.2);box-shadow:0 24px 50px -20px rgba(0,0,0,.8)}
+  background:rgba(10,18,32,.97);border:1px solid rgba(212,237,252,.2);box-shadow:0 24px 50px -20px rgba(0,0,0,.8)}
 .mini-carta img{width:62px;height:78px;border-radius:12px;object-fit:cover}
 .mini-carta .mc-e{font:600 .6rem/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ice)}
 .mini-carta b{display:block;margin-top:4px;font-weight:500;font-size:1.06rem;line-height:1.15}
@@ -314,13 +340,94 @@ body.persona{padding-bottom:calc(72px + var(--sb))}
 .mini-carta a{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:999px;background:var(--ice);color:var(--navy);font:600 .74rem var(--mono);text-decoration:none}
 .mini-carta a svg{width:16px;height:16px}
 
+/* ---------- tablero individual: hero vivo ---------- */
+.cielo-brillo{opacity:.7}
+.retrato .aura{position:absolute;inset:-22% -30%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(20,100,165,.55),rgba(20,100,165,.18) 55%,transparent);pointer-events:none}
+.r-marco{position:relative;display:block;width:100%;height:100%;border-radius:inherit;overflow:hidden}
+.brillo-r{position:absolute;top:-10%;bottom:-10%;left:-60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28) 50%,transparent);transform:translateX(-20%) skewX(-12deg);opacity:0;pointer-events:none}
+.subrol{display:block;margin-top:6px;font-weight:400;letter-spacing:.18em;color:var(--osc-2)}
+.heroe-dahel .retrato{box-shadow:0 0 0 1px rgba(212,237,252,.35),0 0 0 10px rgba(20,100,165,.16),0 40px 110px -24px rgba(20,100,165,1)}
+.progreso{position:fixed;left:0;right:0;top:0;z-index:80;height:2px;background:linear-gradient(90deg,var(--blue),var(--ice));transform:scaleX(0);transform-origin:0 50%;pointer-events:none;display:none}
+.mov .progreso{display:block}
+
+/* el circuito del dato (Dahel) */
+.ci{position:relative;list-style:none;margin:26px 0 0;padding:0;display:grid;gap:16px}
+.ci-linea{position:absolute;left:21px;top:22px;bottom:22px;width:2px;margin-left:-1px;background:linear-gradient(var(--blue),rgba(20,100,165,.25));border-radius:2px}
+.ci-viaje{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0}
+.ci-viaje::after{content:"";position:absolute;left:-4px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--blue),0 0 18px 6px rgba(20,100,165,.6)}
+.ci-p{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start}
+.ci-n{position:relative;z-index:1;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--navy);color:var(--ice);font:600 .72rem/1 var(--mono);box-shadow:0 0 0 6px var(--fondo)}
+.ci-c{padding:16px 18px 18px;border-radius:22px;background:var(--papel);border:1px solid var(--borde);box-shadow:0 22px 44px -36px rgba(7,33,70,.5)}
+.ci-c h3{margin:0;font-weight:500;font-size:1.4rem;line-height:1.15;color:var(--navy)}
+.ci-c > p{margin:8px 0 0;font-size:1rem;line-height:1.55;color:var(--tinta-2)}
+.ci-c .ci-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--borde)}
+.ci-v b{font-weight:300;font-size:2.7rem;line-height:1;letter-spacing:-.03em;color:var(--navy);font-variant-numeric:tabular-nums lining-nums}
+.ci-v small{font:400 .7rem/1.45 var(--mono);color:var(--tinta-3);max-width:30ch}
+.ci-fuerte .ci-c{background:var(--navy);border-color:var(--navy);box-shadow:0 30px 60px -30px rgba(7,33,70,.9)}
+.ci-fuerte .ci-c h3,.ci-fuerte .ci-v b{color:#fff} .ci-fuerte .ci-c > p,.ci-fuerte .ci-v small{color:rgba(234,244,253,.8)}
+.ci-fuerte .ci-v{border-color:rgba(212,237,252,.18)} .ci-fuerte .ci-n{background:var(--ice);color:var(--navy)}
+.vers-t{margin:16px 0 8px!important;font:600 .62rem/1.4 var(--mono)!important;letter-spacing:.14em;text-transform:uppercase;color:var(--ice)!important}
+.vers{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.vers li{padding:5px 9px;border-radius:999px;border:1px solid rgba(212,237,252,.25);font:500 .66rem/1 var(--mono);color:var(--ice)}
+.vers li:last-child{background:var(--ice);color:var(--navy);border-color:var(--ice)}
+.ci-ir{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:10px;font:600 .78rem var(--mono);color:var(--blue);text-decoration:none}
+.ci-ir svg{width:18px;height:18px}
+
+/* aprendizajes de Dahel apilados */
+.persona .pila-c{text-decoration:none}
+.persona .pila-c.propio:nth-child(even){background:#0B2A57;border-color:#0B2A57}
+.persona .pila-c:not(.propio){background:var(--papel);border-color:var(--borde)}
+.persona .pila-c:not(.propio) h3{color:var(--navy)} .persona .pila-c:not(.propio) p{color:var(--tinta-2)}
+.pila-ir{display:inline-flex;align-items:center;gap:6px;margin-top:auto;font:600 .7rem/1 var(--mono);letter-spacing:.06em;color:var(--ice)}
+.pila-ir svg{width:16px;height:16px}
+.persona .pila-c{min-height:210px}
+.persona .pila-c h3{font-size:1.6rem}
+
+/* textos largos de quien escribió su tablero (Humberto, Mitzi) */
+.cargo-mas{padding-top:40px}
+.cargo-mas p{margin:0 0 16px;max-width:62ch;font-size:1.12rem;line-height:1.6;color:var(--tinta-2);text-wrap:pretty}
+.hp h3{margin:0 0 6px;font:600 .7rem/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--blue)}
+.paso-mas{margin:14px 0 0;max-width:62ch;font-size:1.08rem;line-height:1.6;color:var(--tinta-2);text-wrap:pretty}
+.ap .remate{font-style:italic;font-size:1.14rem;line-height:1.45;color:var(--ice)}
+.ap:not(.propio) .remate{color:var(--blue)}
+.final-tx p{margin:0 0 16px;max-width:62ch;font-size:1.12rem;line-height:1.6;color:var(--tinta-2);text-wrap:pretty}
+.final-tx.solo p{margin-top:8px;font-size:clamp(1.5rem,6.4vw,2.4rem);line-height:1.25;letter-spacing:-.015em;color:var(--navy);max-width:30ch}
+.cita{margin:30px 0 0;padding:30px 24px 26px;border-radius:26px;background:var(--navy);color:#fff;box-shadow:0 34px 70px -36px rgba(7,33,70,.9)}
+.cita p{margin:0;font-weight:300;font-size:clamp(1.7rem,7.6vw,3rem);line-height:1.12;letter-spacing:-.025em;font-variation-settings:"opsz" 72;text-wrap:balance}
+.cita footer{display:flex;align-items:center;gap:8px;margin-top:20px;font:500 .66rem/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ice)}
+.cita footer svg{width:11px;height:11px}
+.logos.largos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.logos.largos b{font-size:.6rem;line-height:1.3;text-align:center;letter-spacing:.02em}
+.logos li.prio{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue),0 18px 36px -26px rgba(20,100,165,.9)}
+.prio-t{font:600 .54rem/1 var(--mono);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:var(--blue);padding:4px 7px;border-radius:999px}
+.logo-txt{font:500 1.05rem/1.1 var(--serif);color:var(--navy);text-align:center}
+
+/* capas propias para lo que se mueve con el scroll (si no, se repinta en cada cuadro) */
+.mov .fs-img,.mov .fs-oscuro,.mov .fs-velo,.mov .pila-c,.mov .carta,.mov .aps-carril .ap,.mov .heroe .retrato,.mov .heroe-txt,.mov .osa,.mov .cielo-fondo-c{will-change:transform}
+
 /* ---------- movimiento solo con permiso ---------- */
 @media (prefers-reduced-motion:no-preference){
-  .cielo-fondo .yo .halo{animation:late 3.2s ease-in-out infinite}
-  .cielo-fondo .polar .halo{animation:late 4s ease-in-out infinite .6s}
   .baja span{animation:baja 2.2s var(--ease) infinite}
-  @keyframes late{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.22);opacity:1}}
   @keyframes baja{0%{transform:translateY(-10px);opacity:0}40%{opacity:1}100%{transform:translateY(10px);opacity:0}}
+  /* en reposo solo opacidad y transform: el compositor lo mueve sin el hilo principal */
+  .vivo .tw{animation:titila var(--d) ease-in-out infinite var(--dl)}
+  .vivo .e-halo{animation:respira var(--d,4.2s) ease-in-out infinite var(--dl,0s)}
+  .vivo .dahel .e-halo{animation-duration:3.2s}
+  .vivo .e-onda{animation:onda 3.2s cubic-bezier(.2,.6,.3,1) infinite}
+  .vivo .cielo-c{animation:deriva 70s linear infinite alternate}
+  .vivo.hub-heroe::before,.vivo.heroe::before{animation:aurora 16s ease-in-out infinite alternate}
+  .vivo .cielo-brillo{animation:brillo 3.6s ease-in-out infinite}
+  .vivo .retrato .aura{animation:aura 5s ease-in-out infinite}
+  .mov .ci-viaje{opacity:1;animation:ci-baja 4.5s cubic-bezier(.45,0,.25,1) infinite}
+  .quieto .tw,.quieto .e-halo,.quieto .e-onda,.quieto .cielo-c,.quieto::before,.quieto .cielo-brillo,.quieto .retrato .aura{animation-play-state:paused}
+  @keyframes titila{0%,100%{opacity:.15}50%{opacity:.95}}
+  @keyframes respira{0%,100%{transform:scale(.88);opacity:.62}50%{transform:scale(1.08);opacity:1}}
+  @keyframes onda{0%{transform:scale(.5);opacity:.9}100%{transform:scale(3.4);opacity:0}}
+  @keyframes deriva{from{transform:translate3d(0,0,0)}to{transform:translate3d(-2.2%,-1.2%,0)}}
+  @keyframes aurora{from{transform:translate3d(-4%,0,0) scale(1)}to{transform:translate3d(5%,-4%,0) scale(1.14)}}
+  @keyframes brillo{0%,100%{opacity:.35}50%{opacity:1}}
+  @keyframes aura{0%,100%{transform:scale(.92);opacity:.7}50%{transform:scale(1.06);opacity:1}}
+  @keyframes ci-baja{0%{transform:translateY(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateY(100%);opacity:0}}
 }
 
 /* ---------- tableta y escritorio ---------- */
