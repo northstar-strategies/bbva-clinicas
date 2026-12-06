@@ -239,7 +239,7 @@ a{-webkit-tap-highlight-color:transparent}
 .pie{width:var(--ancho);margin:72px auto 0;padding:22px 0 calc(28px + var(--sb));border-top:1px solid var(--borde);display:flex;flex-direction:column;gap:10px;font:400 .7rem/1.6 var(--mono);color:var(--tinta-3)}
 .pie a{color:var(--blue)}
 .aviso{position:fixed;left:50%;bottom:calc(150px + var(--sb));z-index:70;transform:translate(-50%,16px);padding:12px 18px;border-radius:999px;background:var(--navy);color:#fff;font:500 .78rem var(--mono);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s var(--ease)}
-.aviso.ver{opacity:1;transform:translate(-50%,0)}
+.aviso.ver{opacity:1;transform:translate(-50%,0)}.aviso.con-liga{pointer-events:auto}.aviso a{color:var(--ice);text-decoration:underline;text-underline-offset:3px}.comp-l{display:block;margin:16px 0 6px;font:600 .64rem/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ice)}.comp-texto{display:block;width:100%;min-height:10.5em;padding:12px 14px;border:1px solid var(--osc-borde);border-radius:14px;background:rgba(212,237,252,.05);color:var(--osc-t);font:400 1rem/1.5 var(--mono);resize:vertical;field-sizing:content;max-height:42svh}.comp-texto:focus-visible{outline:2px solid var(--ice);outline-offset:2px}.comp-cuenta{margin:6px 0 0!important;font:400 .68rem/1 var(--mono)!important;color:var(--osc-3)!important;text-align:right}.comp-edita[hidden],.comp .btn[hidden]{display:none}.comp .btn:disabled{opacity:.6;cursor:progress}
 
 /* ---------- barra fija (tablero individual) ---------- */
 body.persona{padding-bottom:calc(72px + var(--sb))}
@@ -302,7 +302,7 @@ body.persona{padding-bottom:calc(72px + var(--sb))}
 .comp-pasos li+li{margin-top:8px}
 .comp .btn.pri{background:#D4EDFC;border-color:#D4EDFC;color:var(--navy)}
 .comp .btn:not(.pri){background:none;border-color:rgba(212,237,252,.3);color:#fff}
-@media (max-width:699px){.comp{padding:12px}.comp-caja{grid-template-columns:1fr;gap:16px;padding:20px;max-height:94svh;overflow:auto;overscroll-behavior:contain}.comp-img{max-height:36svh;width:auto;justify-self:center}.comp .hoja-tope h2{font-size:1.25rem}.comp-tx p{margin-top:10px}.comp-pasos{margin:12px 0 16px}}
+@media (max-width:699px){.comp{padding:12px}.comp-caja{grid-template-columns:1fr;gap:16px;padding:20px;max-height:94svh;overflow:auto;overscroll-behavior:contain}.comp-img{max-height:36svh;width:auto;justify-self:center}.comp .hoja-tope h2{font-size:1.25rem}.comp-tx p{margin-top:10px}.comp-pasos{margin:12px 0 16px}.comp.pub .comp-img{max-height:19svh}.comp.pub .comp-texto{max-height:27svh;min-height:7.5em}.comp.pub .comp-tx p.comp-intro{font-size:.74rem}}
 .visor-ant svg{transform:rotate(180deg)} .visor-ant svg,.visor-sig svg{width:20px;height:20px}
 
 /* ---------- hub: el cielo ----------
