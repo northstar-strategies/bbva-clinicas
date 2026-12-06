@@ -13,6 +13,13 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const FLECHA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const gente = JSON.parse(($('#personas') || {}).textContent || '[]');
+  const fino = matchMedia('(hover: hover) and (pointer: fine)');
+  // transiciones entre páginas (Chrome y Edge 126+, Safari 18.2+; los demás navegan normal): la foto que se toca se vuelve el retrato del tablero
+  const VT = 'onpageswap' in window;
+  const llegaConVT = VT && (() => {  // al recargar no hay transición aunque el referrer siga ahí
+    try { const r = new URL(document.referrer), n = performance.getEntriesByType('navigation')[0];
+      return r.origin === location.origin && r.pathname.includes('/aprendizajes/') && !(n && n.type === 'reload'); } catch (_) { return false; }
+  })();
 
   // ScrollTrigger deja un requestAnimationFrame vivo para siempre (_rafBugFix): obliga al navegador a recalcular estilos cada cuadro
   // aunque nada se mueva, y en celular eso traba. Corre solo mientras hay scroll o toque reciente; si GSAP le cambia el nombre, no se toca.
@@ -38,6 +45,13 @@
     else if (e.shiftKey && act === a) { e.preventDefault(); z.focus(); }
     else if (!e.shiftKey && act === z) { e.preventDefault(); a.focus(); }
   }
+  // fundido de 0 a la opacidad que ya tenía cada elemento. Valores finales explícitos: un from() que aún no empieza cuando
+  // ScrollTrigger se refresca al cargar se reinicia leyendo su propio 0 como valor final y el elemento queda invisible.
+  const fundido = (tl, els, vars, at) => {
+    els = els.filter(Boolean); if (!els.length) return;
+    const op = els.map(e => parseFloat(getComputedStyle(e).opacity) || 1);
+    tl.fromTo(els, { opacity: 0 }, { ...vars, opacity: i => op[i], clearProps: 'opacity' }, at);
+  };
   const sinScroll = el => {  // el velo y el visor no dejan mover la página de atrás
     el.addEventListener('touchmove', e => { if (e.target === el || !e.target.closest('.hoja, .comp-caja')) e.preventDefault(); }, { passive: false });
     el.addEventListener('wheel', e => e.preventDefault(), { passive: false });
@@ -51,7 +65,9 @@
   $$('.leer').forEach(b => b.addEventListener('click', e => {
     e.preventDefault();
     const card = b.closest('.ap'), abre = b.getAttribute('aria-expanded') !== 'true';
-    $$('.resto', card).forEach(r => { r.hidden = !abre; });
+    const restos = $$('.resto', card);
+    restos.forEach(r => { r.hidden = !abre; });
+    if (abre && G) G.fromTo(restos, { opacity: 0 }, { opacity: 1, duration: .55, ease: 'power2.out', clearProps: 'opacity' });  // fundido: también con «reducir movimiento»
     b.setAttribute('aria-expanded', String(abre)); b.textContent = abre ? 'Leer menos' : 'Leer más';
     if (ST && raiz.classList.contains('mov')) ST.refresh();
   }));
@@ -183,7 +199,7 @@
   function barraFija() {
     const fija = $('.fija'); if (!fija) return;
     const ir = (url, s) => {
-      if (mueve()) G.to('main', { opacity: 0, x: -48 * s, duration: .26, ease: 'power2.in', onComplete: () => { location.href = url; } });
+      if (mueve() && !VT) G.to('main', { opacity: 0, x: -48 * s, duration: .26, ease: 'power2.in', onComplete: () => { location.href = url; } });
       else location.href = url;
     };
     let x0 = 0, y0 = 0;
@@ -368,10 +384,20 @@
         viaje();
         enReposo(heroe, () => { fug.on(); anims.forEach(x => x.play()); }, () => { fug.off(); anims.forEach(x => x.pause()); })();
       };
-      if (!mueve()) return;
       const orden = [...new Set([...D.trazo, 'Alcor'])].map(nodo).filter(Boolean);
       const halos = orden.map(b => $('.e-halo', b)), nucs = orden.map(b => $('.e-nuc', b));
-      const noms = orden.filter(b => b !== yoB).map(b => $('.e-nom', b)), M = pos.Merak, Pl = pos.Polaris, L = tr.getTotalLength();
+      const noms = orden.filter(b => b !== yoB).map(b => $('.e-nom', b)), M = pos.Merak, Pl = pos.Polaris;
+      if (G && reduce.matches) {  // «reducir movimiento»: las estrellas se encienden con fundido y luego solo titilan
+        const tl = G.timeline({ defaults: { ease: 'power1.out' }, onComplete: () => { heroe.classList.add('vivo'); enReposo(heroe, () => {}, () => {})(); } });
+        fundido(tl, [fondoC], { duration: 1.4 }, 0);
+        fundido(tl, [...nucs, ...halos], { duration: .6, stagger: .06 }, .2);
+        fundido(tl, [tr, pt], { duration: 1.2 }, .8);
+        fundido(tl, $$('.e-halo, .e-nuc', polar), { duration: .8 }, 1.4);
+        fundido(tl, [...noms, $('.e-nom', polar), $('.e-nom', yoB)], { duration: .6, stagger: .06 }, 1.5);
+        return;
+      }
+      if (!mueve()) return;
+      const L = tr.getTotalLength();
       G.timeline({ defaults: { ease: 'power3.out' }, onComplete: vive })
         .from(fondoC, { opacity: 0, duration: 1.4, ease: 'power1.out' }, 0)
         .from(nucs, { scale: 0, duration: .55, stagger: .12, ease: 'back.out(3)' }, .25)
@@ -398,7 +424,7 @@
     let pend = 0, ancho = 0;
     new ResizeObserver(() => { const w = heroe.clientWidth; if (w === ancho && vivo) return; ancho = w; cancelAnimationFrame(pend); pend = requestAnimationFrame(medir); }).observe(heroe);
     if (document.fonts) document.fonts.ready.then(medir);
-    medir(); entrada();
+    medir(); entrada(); polvo(heroe);
   }
 
   /* ---------- tablero individual: el hero también vive ---------- */
@@ -406,9 +432,31 @@
     const h = $('.persona .heroe'); if (!h) return;
     titileo($('.heroe-cielo', h), 12, 70);
     const f = document.createElement('i'); f.className = 'fugaz'; f.setAttribute('aria-hidden', 'true'); h.appendChild(f);
+    if (G && reduce.matches) { setTimeout(() => { h.classList.add('vivo'); enReposo(h, () => {}, () => {})(); }, 1300); return; }  // solo titileo
     if (!mueve()) return;
     const fug = fugaces(h, f);
     setTimeout(() => { h.classList.add('vivo'); enReposo(h, fug.on, fug.off)(); }, 1300);
+    polvo(h);
+    // las estrellas de su constelación se encienden una por una; la suya al final, más grande
+    const sv = $('.cielo-fondo', h);
+    if (sv) {
+      const gs = $$('g', sv), yo = $('g.yo', sv), resto = gs.filter(g => g !== yo);
+      G.timeline({ defaults: { ease: 'back.out(2.6)' }, delay: .35 })
+        .from(resto.map(g => $('.nucleo', g)), { scale: 0, transformOrigin: '50% 50%', duration: .5, stagger: .09 }, 0)
+        .from(resto.map(g => $('.halo', g)), { scale: 0, opacity: 0, transformOrigin: '50% 50%', duration: .8, stagger: .09, ease: 'power3.out' }, 0)
+        .from($$('.tr, .pt', sv), { opacity: 0, duration: 1.2, ease: 'power1.out' }, .5)
+        .from(yo ? [$('.nucleo', yo), $('.halo', yo)] : [], { scale: 0, transformOrigin: '50% 50%', duration: 1, ease: 'elastic.out(1, .45)' }, .9);
+    }
+    // escritorio: el retrato se inclina hacia el ratón, como una tarjeta en la mano
+    const ret = $('.retrato', h);
+    if (ret && fino.matches) {
+      G.set(ret, { transformPerspective: 900 });
+      const rx = G.quickTo(ret, 'rotationX', { duration: .9, ease: 'power3' }), ry = G.quickTo(ret, 'rotationY', { duration: .9, ease: 'power3' });
+      h.addEventListener('pointermove', e => {
+        const r = h.getBoundingClientRect(); ry(((e.clientX - r.left) / r.width - .5) * 16); rx(((e.clientY - r.top) / r.height - .5) * -11);
+      }, { passive: true });
+      h.addEventListener('pointerleave', () => { rx(0); ry(0); });
+    }
   }
 
   /* ---------- compartir: la tarjeta 1080×1350 como imagen y el texto del post ----------
@@ -546,6 +594,119 @@
     return (pre === '+' ? '' : pre) + (r < 0 ? '−' : pre === '+' ? '+' : '') + num(r, d) + (el.dataset.suf || '');
   }
 
+  /* ---------- de una página a otra: la foto que se toca se convierte en el retrato del tablero que abre ----------
+     El CSS nombra «retrato» al retrato del hero; al salir, ese nombre pasa a la foto tocada (carta, siguiente, equipo, hoja de redes)
+     y se le quita al retrato propio si no está a la vista, para que la foto no vuele desde fuera de la pantalla. */
+  function puente() {
+    if (!VT) return;
+    let tocado = null;
+    document.addEventListener('click', e => { tocado = e.target.closest('a[href]'); }, true);
+    const aLaVista = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
+    const nombrados = [];
+    const nombra = (el, n) => { el.style.viewTransitionName = n; nombrados.push(el); };
+    addEventListener('pageswap', e => {
+      if (!e.viewTransition || !mueve()) return;
+      const destino = e.activation && e.activation.entry && e.activation.entry.url, propio = $('.heroe .retrato');
+      const aPersona = !!destino && /\/aprendizajes\/[a-z-]+\/$/.test(new URL(destino).pathname);
+      const mismo = tocado && destino && tocado.href.split('#')[0] === destino.split('#')[0];
+      const foto = mismo && aPersona && ($('.c-foto', tocado) || $('img', tocado) || $('img', tocado.closest('.mini-carta, .rr') || tocado));
+      if (foto && aLaVista(foto)) { nombra(foto, 'retrato'); if (propio) nombra(propio, 'none'); }
+      else if (propio && (!aPersona || !aLaVista(propio))) nombra(propio, 'none');
+    });
+    addEventListener('pageshow', () => { nombrados.splice(0).forEach(el => { el.style.viewTransitionName = ''; }); tocado = null; });
+  }
+
+  /* ---------- polvo de estrellas: el ratón deja chispas en el cielo y un toque suelta un puñado ----------
+     Un grupo fijo de 22 puntos que se reciclan; cada chispa es una animación de transform y opacidad (compositor). */
+  function polvo(zona) {
+    if (!zona) return;
+    const pool = Array.from({ length: 22 }, () => { const i = document.createElement('i'); i.className = 'polvo'; i.setAttribute('aria-hidden', 'true'); zona.appendChild(i); return i; });
+    let k = 0, ult = 0, px = null, py = null;
+    const chispa = (x, y, ang, dist, dur, s) => {
+      const el = pool[k++ % pool.length], dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist;
+      el.animate([{ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s.toFixed(2)})`, opacity: 1 },
+        { transform: `translate(${(x + dx).toFixed(1)}px,${(y + dy).toFixed(1)}px) scale(0)`, opacity: 0 }], { duration: dur, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    };
+    const punto = e => { const r = zona.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    zona.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !mueve() || e.timeStamp - ult < 22) return;
+      const [x, y] = punto(e), v = px === null ? 0 : Math.hypot(x - px, y - py); ult = e.timeStamp; px = x; py = y;
+      if (v > 4) chispa(x, y, Math.PI / 2 + (Math.random() - .5) * 1.8, 20 + Math.random() * 36, 800 + Math.random() * 600, .7 + Math.random() * .8);
+    }, { passive: true });
+    zona.addEventListener('pointerleave', () => { px = py = null; });
+    zona.addEventListener('pointerdown', e => {
+      if (!mueve() || e.target.closest('a, button, .mini-carta')) return;
+      const [x, y] = punto(e);
+      for (let j = 0; j < 10; j++) chispa(x, y, j / 10 * Math.PI * 2 + Math.random() * .5, 30 + Math.random() * 40, 750 + Math.random() * 450, .55 + Math.random() * .6);
+    }, { passive: true });
+  }
+
+  /* ---------- etiquetas que se descifran: de signos al azar a su texto, letra por letra (fuente mono: el ancho no cambia) ----------
+     El lector de pantalla lee el texto real (.sr); lo que cambia está en un span con aria-hidden. */
+  const SIGNOS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+−%/·';
+  function descifra(el, retraso = 0, dur = 750) {
+    const fin = el.textContent; if (!fin.trim() || fin.length > 60 || el.children.length || el.dataset.cifrado) return null;  // con hijos (el subrol de Humberto) no se toca
+    el.dataset.cifrado = '1';
+    const sr = Object.assign(document.createElement('span'), { className: 'sr', textContent: fin });
+    const vis = Object.assign(document.createElement('span'), { textContent: fin }); vis.setAttribute('aria-hidden', 'true');
+    el.textContent = ''; el.append(sr, vis);
+    const azar = () => SIGNOS[Math.random() * SIGNOS.length | 0];
+    return () => {
+      const t0 = performance.now() + retraso * 1000; let ult = 0;
+      const paso = () => {
+        const t = performance.now();
+        if (t < t0) return requestAnimationFrame(paso);
+        const p = Math.min(1, (t - t0) / dur);
+        if (p >= 1) { vis.textContent = fin; return; }
+        if (t - ult > 45) {  // como mucho ~22 cambios por segundo: cada uno recalcula el layout de una línea corta
+          ult = t; const n = Math.floor(p * fin.length);
+          vis.textContent = fin.slice(0, n) + Array.from(fin.slice(n), c => (c === ' ' ? ' ' : azar())).join('');
+        }
+        requestAnimationFrame(paso);
+      };
+      requestAnimationFrame(paso);
+    };
+  }
+
+  /* ---------- luz que sigue al ratón en tarjetas (escritorio) ---------- */
+  function luces() {
+    if (!fino.matches) return;
+    $$('.carta, .siguiente, .ap, .ci-c, .cita').forEach(el => {
+      el.classList.add('luz');
+      el.addEventListener('pointermove', e => {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', (e.clientX - r.left).toFixed(0) + 'px'); el.style.setProperty('--my', (e.clientY - r.top).toFixed(0) + 'px');
+      }, { passive: true });
+    });
+  }
+
+  /* ---------- con «reducir movimiento»: nada se desplaza ni crece, pero la página no queda muerta ----------
+     Solo fundidos (opacidad), el titileo lento de las estrellas y las cifras que cuentan, como recomienda Apple para ese ajuste. */
+  function suave() {
+    if (!G || !ST) return;
+    G.registerPlugin(ST);
+    G.matchMedia().add('(prefers-reduced-motion: reduce)', () => {
+      raiz.classList.add('suave');
+      const hub = !!$('.hub-heroe');
+      const tl = G.timeline({ defaults: { ease: 'power1.out', duration: .8 } });
+      const de = (s, at, d) => fundido(tl, $$(s), { duration: d || .8, stagger: .08 }, at);
+      de('.barra', 0); de(hub ? '.hub-txt .cargo' : '.heroe .cargo', .2); de(hub ? '.hub-txt h1' : '.nombre', .35, 1.1);
+      de(hub ? '.hub-sub' : '.nombre .completo', .7); if (!hub) { de('.heroe-cielo', 0, 1.6); de('.heroe .retrato', .1, 1.2); de('.heroe .redes li', .8); de('.estrella-tag', 1); }
+      const revela = $$('.claro > .etq, .claro h2:not(.sr), .nota-pre, .cifra, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .grafica, .sub-g, .logos li, .met .m, .tec li, .botones, .siguiente, .otros, .gl li, .aps-carril, .cartas, .ap.pila-c, .ci-p, .cargo-mas p, .final-tx p, .cita, .hp');
+      G.set(revela, { opacity: 0 });
+      ST.batch(revela, { start: 'top 94%', once: true, onEnter: b => G.to(b, { opacity: 1, duration: .7, stagger: .07, ease: 'power1.out', overwrite: 'auto' }) });
+      const cuentas = $$('[data-cuenta]').map(el => ({ el, fin: el.textContent }));
+      cuentas.forEach(({ el, fin }) => {
+        const o = { x: 0 }; let ult = 0; el.textContent = textoCuenta(el, 0);
+        G.to(o, { x: parseFloat(el.dataset.cuenta), duration: 1.4, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 94%', once: true },
+          onUpdate: () => { const t = performance.now(), s = textoCuenta(el, o.x); if (t - ult > 60 && s !== el.textContent) { el.textContent = s; ult = t; } },
+          onComplete: () => { el.textContent = fin; } });
+      });
+      $$('.cifra').forEach(c => ST.create({ trigger: c, start: 'top 92%', once: true, onEnter: () => c.classList.add('on') }));
+      return () => { raiz.classList.remove('suave'); cuentas.forEach(({ el, fin }) => { el.textContent = fin; }); };
+    });
+  }
+
   /* ---------- todo lo que se mueve (solo con permiso de movimiento) ---------- */
   function movimiento() {
     if (!G || !ST) return;
@@ -562,6 +723,8 @@
       const tl = G.timeline({ defaults: { ease: 'power3.out' } });
       const de = (s, vars, at) => { const t = $$(s); if (t.length) tl.from(t, vars, at); };
       de('.barra', { opacity: 0, duration: .6 }, 0);
+      const cargo = $(hub ? '.hub-txt .cargo' : '.heroe .cargo'), cifraCargo = cargo && descifra(cargo, hub ? .25 : .3, 900);
+      if (cifraCargo) cifraCargo();
       if (hub) {
         de('.hub-txt .cargo', { y: 16, opacity: 0, duration: .6 }, .2);
         const h1 = $('.hub-txt h1');
@@ -570,9 +733,11 @@
         de('.hub-sub', { y: 14, opacity: 0, duration: .6 }, .85);
       } else {
         de('.heroe-cielo', { opacity: 0, duration: 1.2, ease: 'power1.out' }, 0);
-        de('.heroe .retrato', { scale: .9, opacity: 0, duration: .9 }, .05);
+        // si llegó con transición de página, el retrato ya viene volando desde la foto que se tocó
+        if (!llegaConVT) de('.heroe .retrato', { scale: .86, opacity: 0, rotation: -3, duration: 1.1, ease: 'expo.out' }, .05);
         de('.heroe .cargo', { y: 14, opacity: 0, duration: .6 }, .25);
-        de('.nombre .l', { yPercent: 70, opacity: 0, duration: .75, stagger: .035 }, .3);
+        // el nombre se levanta letra por letra, como un tablero de salidas
+        de('.nombre .l', { rotationX: -100, yPercent: 35, opacity: 0, transformOrigin: '50% 100%', transformPerspective: 520, duration: 1, stagger: .06, ease: 'back.out(1.5)' }, .3);
         de('.nombre .completo', { y: 12, opacity: 0, duration: .6 }, .55);
         de('.heroe .redes li', { y: 12, scale: .9, opacity: 0, duration: .5, stagger: .06 }, .65);
         de('.estrella-tag', { opacity: 0, duration: .6 }, .8);
@@ -625,12 +790,50 @@
       if (Split) $$('.claro h2:not(.sr)').forEach(h => Split.create(h, { type: 'lines', mask: 'lines', autoSplit: true,
         onSplit: s => G.from(s.lines, { yPercent: 110, duration: .85, stagger: .08, ease: 'power3.out', scrollTrigger: { trigger: h, start: 'top 90%', toggleActions: 'play none none none' } }) }));
 
+      // párrafos largos: suben línea por línea detrás de una máscara. En celular (y sin SplitText) entran enteros con el resto:
+      // decenas de líneas con máscara bajaban los cuadros por segundo al hacer scroll con CPU lenta (medido el 6-dic)
+      const PARRAFOS = '.paso-tx, .paso-mas, .cargo-mas p, .final-tx:not(.solo) p, .cifra-tx', lineas = Split && fino.matches;
+      // aria 'none': las líneas y palabras quedan enteras, así el lector de pantalla lee el párrafo normal (un aria-label en <p> no siempre se lee)
+      if (lineas) $$(PARRAFOS).forEach(p => Split.create(p, { type: 'lines', mask: 'lines', autoSplit: true, aria: 'none',
+        onSplit: s => G.from(s.lines, { yPercent: 105, duration: .9, stagger: .07, ease: 'power3.out', scrollTrigger: { trigger: p, start: 'top 90%', once: true } }) }));
+
       // entradas al aparecer
-      const revela = $$('.claro > .etq, .tec li, .tec-h, .nota-pre, .pista-gesto, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .claro > .nota, .grafica, .sub-g, .logos li, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .gl, .aps-carril, .cartas, .mas, .cifra, .ci-p, .cargo-mas p, .final-tx:not(.solo) p, .cita');
+      const revela = $$('.claro > .etq, .tec li, .tec-h, .nota-pre, .pista-gesto, .cifra-et, .por-que, .claro > .nota, .grafica, .sub-g, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .aps-carril, .mas, .cifra, .ci-p, .cita'
+        + (lineas ? '' : ', ' + PARRAFOS));
       if (revela.length) {
         G.set(revela, { opacity: 0, y: 28 });
         ST.batch(revela, { start: 'top 92%', once: true, onEnter: b => G.to(b, { opacity: 1, y: 0, duration: .7, stagger: .06, ease: 'power3.out', overwrite: true }) });
       }
+
+      // etiquetas de sección: se descifran al llegar (con ratón; en celular cada cambio de texto recalculaba el layout en pleno scroll)
+      if (fino.matches) $$('.claro > .etq, .siguiente .etq').forEach(el => { const go = descifra(el); if (go) ST.create({ trigger: el, start: 'top 92%', once: true, onEnter: go }); });
+
+      // logos: brotan en cascada (con ratón, además con un leve giro); al terminar se limpia el transform para que el hover funcione
+      $$('.logos').forEach(ul => G.from($$('li', ul), { opacity: 0, y: 22, ...(fino.matches ? { scale: .72, rotation: () => G.utils.random(-8, 8) } : { scale: .9 }), duration: .75, ease: 'back.out(1.7)', clearProps: 'transform',
+        stagger: { amount: .5, grid: 'auto', from: 'start' }, scrollTrigger: { trigger: ul, start: 'top 90%', once: true } }));
+
+      // galería: con ratón cada foto se destapa de abajo hacia arriba; en celular la galería entera sube y aparece
+      // (clip-path repinta la foto en cada cuadro y una animación por foto sumaba trabajo en pleno scroll)
+      $$('.gl').forEach(gl => {
+        const st = { trigger: gl, start: 'top 88%', once: true };
+        if (!fino.matches) return G.from(gl, { opacity: 0, y: 40, duration: .9, ease: 'power3.out', clearProps: 'transform', scrollTrigger: st });
+        G.fromTo($$('.gl-b', gl), { clipPath: 'inset(100% 0% 0% 0% round 22px)' }, { clipPath: 'inset(0% 0% 0% 0% round 22px)', duration: 1.15, ease: 'expo.out', stagger: .14, clearProps: 'clipPath', scrollTrigger: st });
+        G.from($$('p', gl), { opacity: 0, y: 10, duration: .6, stagger: .14, delay: .45, scrollTrigger: { ...st } });
+      });
+
+      // el dato: el subrayado se dibuja y la unidad llega después de la cifra (las dos en CSS, con la clase .on)
+      $$('.cifra').forEach(c => ST.create({ trigger: c, start: 'top 90%', once: true, onEnter: () => c.classList.add('on') }));
+
+      // hub: las cartas llegan deslizándose como una mano de cartas; las fotos saltan después
+      if (hay('.cartas')) {
+        const st = { trigger: '.cartas', start: 'top 88%', once: true };
+        G.from('.cartas', { x: () => Math.min(innerWidth * .55, 520), opacity: 0, duration: 1.4, ease: 'expo.out', scrollTrigger: st });  // fuera de «revela»: su overwrite mataría este tween
+        G.from('.carta .c-foto', { scale: .6, opacity: 0, duration: .9, stagger: .09, delay: .25, ease: 'back.out(1.6)', scrollTrigger: { ...st } });
+        G.from('.carta .mini', { opacity: 0, rotation: -20, duration: 1, stagger: .09, delay: .4, ease: 'power3.out', clearProps: 'transform,opacity', scrollTrigger: { ...st } });
+      }
+
+      // «Siguiente integrante»: la flecha empuja tres veces cuando aparece
+      $$('.siguiente').forEach(s => ST.create({ trigger: s, start: 'top 85%', once: true, onEnter: () => s.classList.add('on') }));
 
       // barra de avance arriba
       if (hay('.progreso')) G.to('.progreso', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: .3 } });
@@ -653,7 +856,7 @@
       if (hay('.vers li')) G.from('.vers li', { scale: .5, opacity: 0, duration: .4, stagger: .05, ease: 'back.out(2.4)', scrollTrigger: { trigger: '.vers', start: 'top 90%', once: true } });
 
       // la cita y el «lo que sigue» se encienden palabra por palabra al leerlos
-      if (Split) $$('.cita p, .final-tx.solo p').forEach(el => Split.create(el, { type: 'words', autoSplit: true,
+      if (Split) $$('.cita p, .final-tx.solo p').forEach(el => Split.create(el, { type: 'words', autoSplit: true, aria: 'none',
         onSplit: s => G.fromTo(s.words, { opacity: .14 }, { opacity: 1, stagger: .1, ease: 'none', scrollTrigger: { trigger: el, start: 'top 85%', end: 'bottom 50%', scrub: true } }) }));
 
       // cifras que cuentan
@@ -672,14 +875,26 @@
         const capas = $$('.hf-capa', sec), pts = $$('.hp', sec);
         const activa = k => { pts.forEach((p, j) => p.classList.toggle('on', j === k)); capas.forEach((c, j) => c.classList.toggle('on', j === k % capas.length)); };
         pts.forEach((p, k) => ST.create({ trigger: p, start: 'top 62%', end: 'bottom 62%', onToggle: s => { if (s.isActive) activa(k); } }));
+        // un riel a la izquierda se llena conforme avanza el día
+        const ol = $('.hps', sec);
+        if (ol && pts.length > 1) {
+          const riel = Object.assign(document.createElement('li'), { className: 'hp-riel', innerHTML: '<i></i>' }); riel.setAttribute('aria-hidden', 'true');
+          ol.prepend(riel);
+          G.fromTo(riel.firstChild, { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: ol, start: 'top 62%', end: 'bottom 62%', scrub: .4 } });
+          limpia.push(() => riel.remove());
+        }
         limpia.push(() => { pts.forEach(p => p.classList.remove('on')); capas.forEach((c, j) => c.classList.toggle('on', j === 0)); });
       });
 
-      // aprendizajes del equipo apilados: la de abajo se hace chica cuando llega la siguiente
+      // aprendizajes apilados: cada tarjeta entra desde abajo y, cuando llega la siguiente, la de abajo se hace chica y se ladea como en un mazo
       const pila = $$('.pila-c');
+      if (pila.length) {
+        G.set(pila, { opacity: 0, y: 70 });
+        ST.batch(pila, { start: 'top 94%', once: true, onEnter: b => G.to(b, { opacity: 1, y: 0, duration: .9, stagger: .08, ease: 'power3.out', overwrite: 'auto' }) });
+      }
       pila.forEach((c, k) => {
         if (k === pila.length - 1) return;
-        G.to(c, { scale: .93, ease: 'none', scrollTrigger: { trigger: pila[k + 1], start: 'top 85%', end: () => `top ${16 + (k + 1) * 12 + 60}px`, scrub: true, invalidateOnRefresh: true } });
+        G.to(c, { scale: .93, rotation: k % 2 ? 1.4 : -1.4, ease: 'none', scrollTrigger: { trigger: pila[k + 1], start: 'top 85%', end: () => `top ${16 + (k + 1) * 12 + 60}px`, scrub: true, invalidateOnRefresh: true } });
       });
 
       // carriles
@@ -705,5 +920,5 @@
     }));
   }
 
-  redes(); visor(); barraFija(); cielo(); heroePersona(); movimiento();
+  redes(); visor(); barraFija(); cielo(); heroePersona(); movimiento(); suave(); puente(); luces();
 })();
