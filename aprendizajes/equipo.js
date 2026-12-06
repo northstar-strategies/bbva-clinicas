@@ -692,7 +692,7 @@
       const de = (s, at, d) => fundido(tl, $$(s), { duration: d || .8, stagger: .08 }, at);
       de('.barra', 0); de(hub ? '.hub-txt .cargo' : '.heroe .cargo', .2); de(hub ? '.hub-txt h1' : '.nombre', .35, 1.1);
       de(hub ? '.hub-sub' : '.nombre .completo', .7); if (!hub) { de('.heroe-cielo', 0, 1.6); de('.heroe .retrato', .1, 1.2); de('.heroe .redes li', .8); de('.estrella-tag', 1); }
-      const revela = $$('.claro > .etq, .claro h2:not(.sr), .nota-pre, .cifra, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .grafica, .sub-g, .logos li, .met .m, .tec li, .botones, .siguiente, .otros, .gl li, .aps-carril, .cartas, .ap.pila-c, .ci-p, .cargo-mas p, .final-tx p, .cita, .hp');
+      const revela = $$('.claro > .etq, .claro h2:not(.sr), .nota-pre, .cifra, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .grafica, .sub-g, .logos li, .met .m, .tec li, .botones, .siguiente, .otros, .gl li, .aps-carril, .cartas, .ap.pila-c, .ci-p, .fl, .fl-det > li, .cargo-mas p, .final-tx p, .cita, .hp');
       G.set(revela, { opacity: 0 });
       ST.batch(revela, { start: 'top 94%', once: true, onEnter: b => G.to(b, { opacity: 1, duration: .7, stagger: .07, ease: 'power1.out', overwrite: 'auto' }) });
       const cuentas = $$('[data-cuenta]').map(el => ({ el, fin: el.textContent }));
@@ -736,8 +736,8 @@
         // si llegó con transición de página, el retrato ya viene volando desde la foto que se tocó
         if (!llegaConVT) de('.heroe .retrato', { scale: .86, opacity: 0, rotation: -3, duration: 1.1, ease: 'expo.out' }, .05);
         de('.heroe .cargo', { y: 14, opacity: 0, duration: .6 }, .25);
-        // el nombre se levanta letra por letra, como un tablero de salidas
-        de('.nombre .l', { rotationX: -100, yPercent: 35, opacity: 0, transformOrigin: '50% 100%', transformPerspective: 520, duration: 1, stagger: .06, ease: 'back.out(1.5)' }, .3);
+        // el nombre sube palabra por palabra detrás de una máscara (palabras enteras: conservan el kerning)
+        de('.nombre .wi', { yPercent: 115, duration: 1.15, stagger: .12, ease: 'expo.out' }, .3);
         de('.nombre .completo', { y: 12, opacity: 0, duration: .6 }, .55);
         de('.heroe .redes li', { y: 12, scale: .9, opacity: 0, duration: .5, stagger: .06 }, .65);
         de('.estrella-tag', { opacity: 0, duration: .6 }, .8);
@@ -798,7 +798,7 @@
         onSplit: s => G.from(s.lines, { yPercent: 105, duration: .9, stagger: .07, ease: 'power3.out', scrollTrigger: { trigger: p, start: 'top 90%', once: true } }) }));
 
       // entradas al aparecer
-      const revela = $$('.claro > .etq, .tec li, .tec-h, .nota-pre, .pista-gesto, .cifra-et, .por-que, .claro > .nota, .grafica, .sub-g, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .aps-carril, .mas, .cifra, .ci-p, .cita'
+      const revela = $$('.claro > .etq, .tec li, .tec-h, .nota-pre, .pista-gesto, .cifra-et, .por-que, .claro > .nota, .grafica, .sub-g, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .aps-carril, .mas, .cifra, .ci-p, .fl-det > li, .cita'
         + (lineas ? '' : ', ' + PARRAFOS));
       if (revela.length) {
         G.set(revela, { opacity: 0, y: 28 });
@@ -843,7 +843,7 @@
         const st = { trigger: svg, start: 'top 88%', once: true };
         if (svg.querySelector('.b-neu')) G.from($$('.b-neu, .b-neg', svg), { scaleY: 0, transformOrigin: (i, el) => (el.classList.contains('b-neg') ? '50% 0%' : '50% 100%'), duration: .7, stagger: .025, ease: 'power3.out', scrollTrigger: st });
         else {
-          const h = $$('.b-pos, .b-neg, .s-cart, .s-ref, .rango', svg);
+          const h = $$('.b-pos, .b-neg, .s-cart, .s-ref, .rango, .r-tot, .r-det', svg);
           if (h.length) G.from(h, { scaleX: 0, transformOrigin: (i, el) => (el.classList.contains('b-neg') ? '100% 50%' : '0% 50%'), duration: .9, stagger: .04, ease: 'power3.out', scrollTrigger: { ...st } });
         }
         const cel = $$('.ok, .mal', svg);
@@ -920,5 +920,83 @@
     }));
   }
 
-  redes(); visor(); barraFija(); cielo(); heroePersona(); movimiento(); suave(); puente(); luces();
+  /* ---------- Dahel: cómo viajaba cada dato. Los haces se trazan entre los nodos (cambian con el ancho);
+     los pulsos que viajan son CSS (stroke-dashoffset) y solo corren con la sección a la vista ---------- */
+  function flujo() {
+    const fl = $('.fl'); if (!fl) return;
+    const svg = $('.fl-svg', fl), nodos = {}, NSV = 'http://www.w3.org/2000/svg', T = 4, F = .16;  // ciclo de 4 s; cada pulso viaja el 16%
+    $$('.fl-n', fl).forEach(n => { nodos[n.dataset.k] = n; });
+    const aristas = JSON.parse(fl.dataset.aristas);
+    const mk = (tag, at) => { const e = document.createElementNS(NSV, tag); Object.entries(at).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+    // cada nodo destella cuando le llega su primer pulso (los de origen, cuando sale el suyo)
+    const llega = {};
+    aristas.forEach(([a, b, t]) => { llega[b] = Math.min(llega[b] ?? 9, t + F); });
+    aristas.forEach(([a, , t]) => { if (!(a in llega)) llega[a] = t; });
+    Object.entries(nodos).forEach(([k, n]) => n.style.setProperty('--t', ((llega[k] || 0) * T).toFixed(2) + 's'));
+    let W0 = 0, H0 = 0;
+    const dibuja = () => {
+      // medidas de layout (offset*): no cambian con la escala de la entrada
+      const W = fl.offsetWidth, H = fl.offsetHeight; if (!W) return;
+      if (Math.abs(W - W0) < 1 && Math.abs(H - H0) < 1 && svg.firstChild) return;
+      W0 = W; H0 = H;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
+      const caja = n => ({ width: n.offsetWidth, height: n.offsetHeight, x: n.offsetLeft + n.offsetWidth / 2, y: n.offsetTop + n.offsetHeight / 2 });
+      aristas.forEach(([a, b, t, doble]) => {
+        const A = caja(nodos[a]), B = caja(nodos[b]);
+        const ax = A.x, ay = A.y, bx = B.x, by = B.y;
+        let d;
+        if (Math.abs(bx - ax) > Math.abs(by - ay) * .9) {  // de lado a lado (compu): sale por un costado y entra por el otro
+          const s = Math.sign(bx - ax), x1 = ax + s * A.width / 2, x2 = bx - s * B.width / 2, m = (x2 - x1) / 2;
+          d = `M${x1.toFixed(1)} ${ay.toFixed(1)}C${(x1 + m).toFixed(1)} ${ay.toFixed(1)} ${(x2 - m).toFixed(1)} ${by.toFixed(1)} ${x2.toFixed(1)} ${by.toFixed(1)}`;
+        } else {  // de arriba abajo (celular)
+          const s = Math.sign(by - ay), y1 = ay + s * A.height / 2, y2 = by - s * B.height / 2, m = (y2 - y1) / 2;
+          d = `M${ax.toFixed(1)} ${y1.toFixed(1)}C${ax.toFixed(1)} ${(y1 + m).toFixed(1)} ${bx.toFixed(1)} ${(y2 - m).toFixed(1)} ${bx.toFixed(1)} ${y2.toFixed(1)}`;
+        }
+        const g = mk('g', { class: 'fl-e', 'data-a': a, 'data-b': b });
+        g.append(mk('path', { d, class: 'fl-a', pathLength: 100 }));
+        const pulso = (extra, seg) => ['fl-p fl-halo', 'fl-p'].forEach(c => {
+          const pth = mk('path', { d, class: c + extra, pathLength: 100 }); pth.style.animationDelay = (seg * T).toFixed(2) + 's'; g.append(pth);
+        });
+        pulso('', t);
+        if (doble) pulso(' vuelta', t + F + .01 - (1 - F));  // la réplica le contesta al vigilante: el pulso regresa (animación en reversa)
+        svg.append(g);
+      });
+    };
+    let pend = 0;
+    if ('ResizeObserver' in window) new ResizeObserver(() => { cancelAnimationFrame(pend); pend = requestAnimationFrame(dibuja); }).observe(fl);
+    if (document.fonts) document.fonts.ready.then(dibuja);
+    dibuja();
+
+    // al pasar el ratón (o tocar) por un nodo o su tarjeta se iluminan sus haces y su explicación
+    const det = $$('.fl-det > li');
+    const foco = k => {
+      fl.classList.toggle('foco', !!k);
+      Object.entries(nodos).forEach(([j, n]) => n.classList.toggle('on', j === k));
+      $$('.fl-e', svg).forEach(e => e.classList.toggle('on', !!k && (e.dataset.a === k || e.dataset.b === k)));
+      det.forEach(li => li.classList.toggle('on', li.dataset.k === k));
+    };
+    [...Object.values(nodos), ...det].forEach(el => {
+      el.addEventListener('pointerenter', () => foco(el.dataset.k)); el.addEventListener('pointerleave', () => foco(null));
+    });
+
+    // los pulsos: solo con permiso de movimiento, después de la entrada y con el diagrama a la vista
+    const permiso = matchMedia('(prefers-reduced-motion: no-preference)');
+    let visible = false, listo = false;
+    const pon = () => fl.classList.toggle('vivo', visible && listo && permiso.matches);
+    new IntersectionObserver(es => { visible = es[0].isIntersecting; pon(); }).observe(fl);
+    if (permiso.addEventListener) permiso.addEventListener('change', pon);
+    const entra = () => { listo = true; pon(); };
+    if (G && ST && raiz.classList.contains('mov')) {
+      const orden = Object.keys(nodos).sort((a, b) => (llega[a] || 0) - (llega[b] || 0)).map(k => nodos[k]);
+      G.set(orden, { opacity: 0, scale: .72 });
+      ST.create({ trigger: fl, start: 'top 82%', once: true, onEnter: () => {
+        dibuja();
+        G.timeline({ onComplete: entra })
+          .to(orden, { opacity: 1, scale: 1, duration: .75, stagger: .13, ease: 'back.out(1.7)', clearProps: 'opacity,transform' }, 0)
+          .fromTo($$('.fl-a', svg), { strokeDasharray: 100, strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 1, stagger: .13, ease: 'power2.inOut', clearProps: 'strokeDasharray,strokeDashoffset' }, .3);
+      } });
+    } else entra();
+  }
+
+  redes(); visor(); barraFija(); cielo(); heroePersona(); movimiento(); suave(); flujo(); puente(); luces();
 })();
