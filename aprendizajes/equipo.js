@@ -691,8 +691,8 @@
       const tl = G.timeline({ defaults: { ease: 'power1.out', duration: .8 } });
       const de = (s, at, d) => fundido(tl, $$(s), { duration: d || .8, stagger: .08 }, at);
       de('.barra', 0); de(hub ? '.hub-txt .cargo' : '.heroe .cargo', .2); de(hub ? '.hub-txt h1' : '.nombre', .35, 1.1);
-      de(hub ? '.hub-sub' : '.nombre .completo', .7); if (!hub) { de('.heroe-cielo', 0, 1.6); de('.heroe .retrato', .1, 1.2); de('.heroe .redes li', .8); de('.estrella-tag', 1); }
-      const revela = $$('.claro > .etq, .claro h2:not(.sr), .nota-pre, .cifra, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .grafica, .sub-g, .logos li, .met .m, .tec li, .botones, .siguiente, .otros, .gl li, .aps-carril, .cartas, .ap.pila-c, .ci-p, .fl, .fl-det > li, .cargo-mas p, .final-tx p, .cita, .hp');
+      de(hub ? '.hub-sub' : '.nombre .completo', .7); if (!hub) { de('.heroe-cielo', 0, 1.6); de('.heroe .retrato', .1, 1.2); de('.heroe .redes li', .8); }
+      const revela = $$('.claro > .etq, .claro h2:not(.sr), .nota-pre, .cifra, .cifra-et, .cifra-tx, .por-que, .paso-tx, .paso-mas, .grafica, .sub-g, .logos li, .met .m, .tec li, .botones, .siguiente, .otros, .gl li, .aps-carril, .cartas, .ap.pila-c, .ci-p, .fl, .fl-det > li, .cargo-mas p, .final-tx p, .cita, .hp, .cuadres, .pasos-d > li');
       G.set(revela, { opacity: 0 });
       ST.batch(revela, { start: 'top 94%', once: true, onEnter: b => G.to(b, { opacity: 1, duration: .7, stagger: .07, ease: 'power1.out', overwrite: 'auto' }) });
       const cuentas = $$('[data-cuenta]').map(el => ({ el, fin: el.textContent }));
@@ -740,7 +740,6 @@
         de('.nombre .wi', { yPercent: 115, duration: 1.15, stagger: .12, ease: 'expo.out' }, .3);
         de('.nombre .completo', { y: 12, opacity: 0, duration: .6 }, .55);
         de('.heroe .redes li', { y: 12, scale: .9, opacity: 0, duration: .5, stagger: .06 }, .65);
-        de('.estrella-tag', { opacity: 0, duration: .6 }, .8);
         de('.fija', { yPercent: 110, duration: .6 }, .7);
         // un destello cruza el retrato una vez
         const br = $('.brillo-r');
@@ -798,7 +797,7 @@
         onSplit: s => G.from(s.lines, { yPercent: 105, duration: .9, stagger: .07, ease: 'power3.out', scrollTrigger: { trigger: p, start: 'top 90%', once: true } }) }));
 
       // entradas al aparecer
-      const revela = $$('.claro > .etq, .tec li, .tec-h, .nota-pre, .pista-gesto, .cifra-et, .por-que, .claro > .nota, .grafica, .sub-g, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .aps-carril, .mas, .cifra, .ci-p, .fl-det > li, .cita'
+      const revela = $$('.claro > .etq, .tec li, .tec-h, .nota-pre, .pista-gesto, .cifra-et, .por-que, .claro > .nota, .grafica, .sub-g, .met .m, .botones, .siguiente, .otros, .retrato-grande figure, .aps-carril, .mas, .cifra, .ci-p, .fl-det > li, .cita, .cuadres, .pasos-d > li'
         + (lineas ? '' : ', ' + PARRAFOS));
       if (revela.length) {
         G.set(revela, { opacity: 0, y: 28 });
@@ -822,7 +821,7 @@
       });
 
       // el dato: el subrayado se dibuja y la unidad llega después de la cifra (las dos en CSS, con la clase .on)
-      $$('.cifra').forEach(c => ST.create({ trigger: c, start: 'top 90%', once: true, onEnter: () => c.classList.add('on') }));
+      $$('.cifra, .cuadres').forEach(c => ST.create({ trigger: c, start: 'top 90%', once: true, onEnter: () => c.classList.add('on') }));  // .cuadres: los cierres se encienden uno por uno (CSS)
 
       // hub: las cartas llegan deslizándose como una mano de cartas; las fotos saltan después
       if (hay('.cartas')) {
