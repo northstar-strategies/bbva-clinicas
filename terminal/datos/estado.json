@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "generado": "2026-12-12T06:19:02+00:00",
+ "modo": "rapido",
+ "mercado": {
+  "estado": "cerrado",
+  "texto": "Fin de semana",
+  "hora_cdmx": "2026-12-12 00:18",
+  "fecha": "2026-12-12",
+  "horario": "8:30–15:00 CDMX"
+ },
+ "fuentes": [
+  "Mercado · diferido"
+ ],
+ "cobertura": {
+  "cotizaciones": "38/38"
+ },
+ "errores": [],
+ "avisos": [],
+ "n_avisos": 0,
+ "duracion_s": 4.2,
+ "escritos": 4,
+ "ultimo_completo": "2026-12-12T05:58:57+00:00",
+ "ultimo_rapido": "2026-12-12T06:19:02+00:00",
+ "origen": "GitHub Actions · corrida 48940847826"
+}
